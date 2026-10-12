@@ -1,0 +1,19 @@
+@startuml Hinh_3_7_Ca_demo
+title Hình 3.7 — Ca chạy thử t-CA
+skinparam shadowing false
+
+start
+:Thủ kho nhập lô tinh dầu quế;
+:Lô ở cách ly;
+:Lab nhập C14 đạt, gửi duyệt;
+:ATTP giải phóng, tải chứng nhận;
+:QL nhà máy duyệt lệnh;
+:Hệ thống giữ chỗ FEFO;
+:Kỹ thuật chạy mẻ, ghi Ttop;
+:Lab nhập % t-CA đạt;
+:Thành phẩm ở chờ giải phóng;
+:ATTP giải phóng thành phẩm;
+:Mở QR hộ chiếu lô;
+:Chạy mô phỏng thu hồi, xuất CSV;
+stop
+@enduml

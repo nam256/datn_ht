@@ -1,0 +1,27 @@
+@startuml Hinh_2_6_Lenh_SX
+title Hình 2.6 — Trạng thái lệnh sản xuất và giữ chỗ
+skinparam shadowing false
+
+state "Lệnh sản xuất" as PO {
+  [*] --> draft
+  draft --> approved : đủ tồn, tạo reservation
+  draft --> cancelled : hủy, chưa giữ chỗ
+  approved --> running : bắt đầu mẻ
+  approved --> cancelled : hủy, giải tỏa giữ chỗ
+  running --> done : hoàn thành, tạo lô TP
+  running --> cancelled : hủy, phiếu xuất đảo
+  done --> [*]
+  cancelled --> [*]
+}
+
+state "Phiếu giữ chỗ" as RS {
+  [*] --> active : lúc duyệt lệnh
+  active --> consumed : lúc bắt đầu mẻ
+  active --> released : hủy trước khi chạy
+  consumed --> [*]
+  released --> [*]
+}
+
+approved --> active : tạo cùng giao dịch
+running --> consumed : kèm phiếu OUT
+@enduml

@@ -1,0 +1,27 @@
+@startuml Hinh_2_7_Dang_nhap
+title Hình 2.7 — Tuần tự đăng nhập và gọi API
+skinparam shadowing false
+actor "Người dùng" as U
+participant "React" as FE
+participant "FastAPI /auth" as AUTH
+database "users" as DB
+participant "API nghiệp vụ" as API
+
+U -> FE : nhập tài khoản, mật khẩu
+FE -> AUTH : POST /api/v1/auth/login
+AUTH -> DB : tìm username, so bcrypt
+alt Sai mật khẩu hoặc bị khóa
+  AUTH --> FE : 401
+  FE --> U : thông báo tiếng Việt
+else Đúng
+  AUTH --> FE : JWT + vai trò
+  FE -> API : yêu cầu kèm Authorization
+  API -> API : giải mã JWT, kiểm tra vai trò
+  alt Không đủ quyền
+    API --> FE : 403
+  else Đủ quyền
+    API --> FE : dữ liệu JSON
+    FE --> U : vẽ màn hình
+  end
+end
+@enduml

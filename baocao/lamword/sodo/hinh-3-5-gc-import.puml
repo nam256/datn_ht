@@ -1,0 +1,22 @@
+@startuml Hinh_3_5_GC
+title Hình 3.5 — Tuần tự nhập tệp sắc ký
+skinparam shadowing false
+actor "Lab" as LAB
+participant "API Lab" as API
+database "gc_imports\nlab_tests" as DB
+
+LAB -> API : tải file CSV
+API -> API : đọc toàn bộ dòng, kiểm tra mẫu
+alt Có dòng lỗi
+  API --> LAB : 400, không ghi dòng nào
+else Hợp lệ
+  API -> API : tính SHA-256
+  API -> DB : tìm sha256
+  alt Đã tồn tại
+    API --> LAB : từ chối nộp trùng
+  else Chưa có
+    API -> DB : ghi lab_tests và gc_imports
+    API --> LAB : số dòng, mean, sigma, UCL, LCL
+  end
+end
+@enduml

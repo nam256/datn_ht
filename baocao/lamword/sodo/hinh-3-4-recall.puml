@@ -1,0 +1,24 @@
+@startuml Hinh_3_4_Recall
+title Hình 3.4 — Tuần tự mô phỏng thu hồi
+skinparam shadowing false
+actor "ATTP" as U
+participant "Màn truy xuất" as FE
+participant "Dịch vụ recall" as SVC
+database "usages, orders,\nstock_batches" as DB
+database "recall_simulations" as LOG
+
+U -> FE : chọn mã lô, nhập lý do
+FE -> SVC : chạy mô phỏng
+SVC -> DB : đọc lô gốc
+loop Mỗi tầng phía sau
+  SVC -> DB : lần sử dụng → lệnh sản xuất → lô đầu ra
+  SVC -> SVC : bỏ qua nút đã thăm
+end
+SVC -> LOG : lưu người chạy, lý do, duration_ms, result_json
+note right of SVC
+  Không cập nhật tồn,
+  trạng thái lô, giữ chỗ hay CAPA.
+end note
+SVC --> FE : kết quả theo tầng
+FE --> U : xem trên màn hình hoặc tải CSV
+@enduml

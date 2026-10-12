@@ -1,0 +1,30 @@
+@startuml Hinh_1_1_Quy_trinh_tCA
+title Hình 1.1 — Quy trình sản xuất t-CA tại Oxeyns Long An
+skinparam shadowing false
+skinparam activity {
+  BackgroundColor White
+  BorderColor #1F4E79
+  FontSize 13
+}
+
+start
+:Tiếp nhận tinh dầu quế\nĐối chiếu chứng từ, cảm quan sơ bộ;
+:Ghi phiếu nhập BM-01/GMP01\nLấy mẫu chỉ số C14;
+if (CCP1: C14 trong khoảng\n13,02 – 14,39 dpm/gC?) then (Đạt)
+  :Bảo quản nhiệt độ phòng,\ntránh ánh nắng;
+  :Chưng cất chân không\n32–37 giờ/mẻ;
+  :Ghi biên bản vận hành BM-01/GMP03\nNhiệt độ, áp suất, Ttop;
+  if (CCP2: Ttop 107–110 °C\nvà hàm lượng t-CA > 99%?) then (Đạt)
+    :Chiết rót, bơm nitơ;
+    :Phối trộn nếu có yêu cầu\nBM-01/GMP05;
+    :Đóng phuy, dán nhãn\nTạo lô thành phẩm;
+    stop
+  else (Không đạt)
+    :Cô lập mẻ;\nLập hồ sơ xử lý sai lệch;
+    stop
+  endif
+else (Không đạt)
+  :Cô lập lô nguyên liệu;\nKhông đưa vào sản xuất;
+  stop
+endif
+@enduml

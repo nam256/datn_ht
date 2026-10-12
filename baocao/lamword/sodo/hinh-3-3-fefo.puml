@@ -1,0 +1,26 @@
+@startuml Hinh_3_3_FEFO
+title Hình 3.3 — Tuần tự duyệt lệnh và giữ chỗ FEFO
+skinparam shadowing false
+actor "QL nhà máy" as QL
+participant "API sản xuất" as API
+participant "Dịch vụ FEFO" as FEFO
+database "stock_batches\nmaterial_reservations\nstock_movements" as DB
+
+QL -> API : duyệt lệnh, số lượng cần
+API -> DB : bắt đầu giao dịch\n(PostgreSQL: khóa dòng lô)
+API -> FEFO : chọn lô đúng vật tư, đã released,\nCCP1 pass, còn hạn, available > 0
+FEFO -> DB : sắp expiry_date tăng dần
+alt Tổng available < số cần
+  API -> DB : rollback
+  API --> QL : 400 Không đủ tồn khả dụng
+else Đủ
+  API -> DB : insert reservation status = active
+  API -> DB : lệnh = approved
+  API --> QL : danh sách lô đã giữ
+end
+
+QL -> API : bắt đầu mẻ
+API -> DB : reservation active → consumed
+API -> DB : phiếu OUT
+API -> DB : lệnh = running
+@enduml

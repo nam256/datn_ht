@@ -1,0 +1,139 @@
+@startuml Hinh_2_3_ERD
+title Hình 2.3 — Sơ đồ thực thể chính
+skinparam shadowing false
+skinparam linetype ortho
+hide circle
+hide methods
+
+entity "users" as users {
+  * id : int
+  --
+  username : string
+  password_hash : string
+  full_name : string
+  role : enum
+  is_active : bool
+  avatar_url : string
+}
+
+entity "materials" as materials {
+  * id : int
+  --
+  code : string
+  name : string
+  type : NVL | BTP | TP
+  unit : string
+  min_stock : number
+  image_url : string
+}
+
+entity "stock_batches" as batch {
+  * id : int
+  --
+  batch_no : string
+  quantity : number
+  ccp1_c14 : number
+  ccp1_status : pending|pass|fail
+  quality_status : enum
+  mfg_date : date
+  expiry_date : date
+}
+
+entity "stock_movements" as mov {
+  * id : int
+  --
+  movement_type : IN | OUT
+  quantity : number
+  reference_no : string
+}
+
+entity "production_orders" as po {
+  * id : int
+  --
+  order_no : string
+  planned_qty : number
+  status : draft|approved|running|done|cancelled
+  order_type : normal|redistill
+}
+
+entity "material_reservations" as res {
+  * id : int
+  --
+  quantity : number
+  status : active|consumed|released
+}
+
+entity "lab_tests" as lab {
+  * id : int
+  --
+  test_type : string
+  c14 : number
+  t_ca_percent : number
+  result_status : pending|pass|fail
+}
+
+entity "operation_records" as op {
+  * id : int
+  --
+  t_top : number
+  pressure : number
+  ccp2_status : pending|pass|fail
+}
+
+entity "quality_approvals" as qa {
+  * id : int
+  --
+  decision : string
+  submitted_at : datetime
+  signed_at : datetime
+}
+
+entity "batch_status_histories" as hist {
+  * id : int
+  --
+  from_status : enum
+  to_status : enum
+  reason : text
+}
+
+entity "corrective_actions" as capa {
+  * id : int
+  --
+  source_type : string
+  source_id : int
+  status : open..closed
+  root_cause : text
+  disposition : enum
+}
+
+entity "recall_simulations" as recall {
+  * id : int
+  --
+  reason : text
+  duration_ms : int
+  result_json : text
+}
+
+entity "gc_imports" as gc {
+  * id : int
+  --
+  filename : string
+  sha256 : string
+  row_count : int
+}
+
+materials ||--o{ batch
+batch ||--o{ mov
+batch ||--o{ res
+batch ||--o{ hist
+batch ||--o{ qa
+batch ||--o{ lab
+po ||--o{ res
+po ||--o{ op
+po ||--o{ lab
+po ||--o| batch : output_batch
+users ||--o{ hist
+users ||--o{ qa
+users ||--o{ capa
+batch ||--o{ recall
+@enduml

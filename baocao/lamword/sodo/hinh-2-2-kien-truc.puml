@@ -1,0 +1,31 @@
+@startuml Hinh_2_2_Kien_truc
+title Hình 2.2 — Kiến trúc ba tầng
+skinparam shadowing false
+skinparam componentStyle rectangle
+
+actor "Người dùng\n6 vai trò" as U
+
+package "Trình duyệt" {
+  component "React 19 + TypeScript + Vite\nTrang: kho, sản xuất, Lab,\nchất lượng, CAPA, truy xuất,\nhồ sơ, trợ lý" as FE
+}
+
+package "Máy chủ API" {
+  component "FastAPI\n/api/v1" as API
+  component "JWT / RBAC" as AUTH
+  component "Dịch vụ nghiệp vụ\nHold-Release, CAPA,\nFEFO, Recall, GC, SPC" as SVC
+  component "SQLAlchemy 2 + Alembic" as ORM
+  component "ReportLab\nPDF / CSV" as RPT
+}
+
+database "SQLite\nphát triển, pytest" as SQL
+database "PostgreSQL 16\ndemo, khóa dòng" as PG
+
+U --> FE : thao tác tiếng Việt
+FE --> API : HTTPS JSON + JWT
+API --> AUTH
+API --> SVC
+SVC --> ORM
+SVC --> RPT
+ORM --> SQL
+ORM --> PG
+@enduml

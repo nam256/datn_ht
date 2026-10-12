@@ -1,0 +1,31 @@
+@startuml Hinh_2_4_Trang_thai_lo
+title Hình 2.4 — Trạng thái chất lượng của lô
+skinparam shadowing false
+hide empty description
+
+[*] --> quarantine : nhập kho
+
+quarantine --> sampling : Lab
+sampling --> under_test : Lab
+under_test --> awaiting_release : Lab, CCP1 đạt
+under_test --> rejected : Lab, không đạt
+under_test --> retest : Lab
+retest --> under_test : Lab kiểm lại
+
+awaiting_release --> released : ATTP giải phóng
+awaiting_release --> rejected : ATTP từ chối
+
+released --> [*]
+rejected --> [*]
+
+note right of awaiting_release
+  Thành phẩm sau CCP2 đạt
+  cũng dừng tại trạng thái này.
+  Không có bước tự động sang released.
+end note
+
+note bottom of released
+  Mới được xuất kho hoặc đưa vào sản xuất.
+  Kèm chứng nhận PDF.
+end note
+@enduml

@@ -1,0 +1,49 @@
+@startuml Hinh_2_1_ToBe
+title Hình 2.1 — Quy trình đề xuất To-Be
+skinparam shadowing false
+
+|Thủ kho|
+start
+:Nhập kho tinh dầu quế;
+:Tạo lô trạng thái cách ly\nCCP1 = chờ;
+
+|Lab|
+:Lấy mẫu, nhập C14;
+if (CCP1 đạt?) then (Có)
+  :Gửi lô sang chờ giải phóng;
+else (Không)
+  :Hệ thống mở CAPA;
+  stop
+endif
+
+|ATTP|
+:Xem hồ sơ và quyết định;
+if (Giải phóng?) then (Có)
+  :Lô = đã giải phóng\nXuất chứng nhận PDF;
+else (Từ chối)
+  :Lô = từ chối\nMở CAPA;
+  stop
+endif
+
+|QL nhà máy|
+:Tạo và duyệt lệnh sản xuất;
+:Giữ chỗ nguyên liệu theo FEFO;
+
+|Kỹ thuật|
+:Bắt đầu mẻ, ghi vận hành;
+:Hoàn thành mẻ;
+
+|Lab|
+:Nhập Ttop và % t-CA;
+if (CCP2 đạt?) then (Có)
+  :Thành phẩm = chờ giải phóng\nKhông tự giải phóng;
+else (Không)
+  :Mở CAPA;
+  stop
+endif
+
+|ATTP|
+:Giải phóng thành phẩm;
+:Có thể mở hộ chiếu lô\nhoặc mô phỏng thu hồi;
+stop
+@enduml

@@ -1,0 +1,25 @@
+@startuml Hinh_3_2_CAPA
+title Hình 3.2 — Tuần tự xử lý CAPA
+skinparam shadowing false
+actor "Lab / Kỹ thuật" as NV
+actor "ATTP" as ATTP
+participant "Dịch vụ CAPA" as CAPA
+database "corrective_actions" as DB
+
+NV -> CAPA : nguồn fail hoặc lô rejected
+CAPA -> DB : tìm phiếu đang mở cùng source
+alt Đã có phiếu mở
+  CAPA --> NV : trả phiếu cũ, không tạo thêm
+else Chưa có
+  CAPA -> DB : insert status = open
+end
+NV -> CAPA : open → investigating\nghi nguyên nhân
+NV -> CAPA : investigating → action_pending\nghi hành động, hạn, disposition
+NV -> CAPA : action_pending → verification
+ATTP -> CAPA : verification → closed
+alt Thiếu root_cause, action, disposition\nhoặc verification_note
+  CAPA --> ATTP : 400, không đóng
+else Đủ hồ sơ và đúng vai trò
+  CAPA -> DB : status = closed, closed_by, closed_at
+end
+@enduml

@@ -1,0 +1,32 @@
+@startuml Hinh_3_1_Hold_Release
+title Hình 3.1 — Tuần tự Hold-Release
+skinparam shadowing false
+actor "Thủ kho" as TK
+actor "Lab" as LAB
+actor "ATTP" as ATTP
+participant "API kho" as ST
+participant "API chất lượng" as Q
+database "stock_batches\nbatch_status_histories\nquality_approvals" as DB
+
+TK -> ST : nhập tinh dầu quế
+ST -> DB : tạo lô quarantine, CCP1 pending
+ST --> TK : mã lô
+
+LAB -> Q : quarantine → sampling → under_test
+Q -> DB : ghi lịch sử trạng thái
+LAB -> Q : nhập C14
+alt C14 ngoài 13,02–14,39
+  Q -> DB : CCP1 fail, có thể rejected
+  Q -> DB : mở CAPA
+else C14 đạt
+  LAB -> Q : under_test → awaiting_release
+  Q -> DB : QualityApproval.submitted_by = Lab
+  ATTP -> Q : awaiting_release → released hoặc rejected\nkèm lý do và xác nhận
+  Q -> DB : ghi người ký, thời điểm
+  alt released
+    ATTP -> Q : tải chứng nhận PDF
+  else rejected
+    Q -> DB : mở CAPA
+  end
+end
+@enduml

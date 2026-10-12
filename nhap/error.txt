@@ -55,3 +55,6 @@ React will try to recreate this component tree from scratch using the error boun
 36. người sử dụng quét QR hộ chiếu số để xem hay tải khi dùng trên thiết bị điện thoại là chính, còn quét sử dụng web trên điện thoại là phụ cần tối ưu thao tấc
 37. ví dụ có người đi ngang  quết trộm mã qr với mục đích xấu thì sao
 38 tôi bấm tải chứng nhận trên điện thoại mà không thấy file nào được tải về 
+
+
+tiếp viết theo kiểu luận văn

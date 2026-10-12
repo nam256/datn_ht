@@ -1,0 +1,25 @@
+@startuml Hinh_1_2_Hien_trang
+title Hình 1.2 — Hiện trạng ghi chép phân tán
+skinparam shadowing false
+skinparam componentStyle rectangle
+
+package "Nhà máy Oxeyns Long An" {
+  component "Thủ kho\nPhiếu giấy BM-01/GMP01\nExcel tồn kho" as KHO
+  component "Kỹ thuật\nGiấy BM-01/GMP03\nLệnh BM-01/GMP04" as KT
+  component "Lab\nTệp GC trên máy riêng\nBM-02/GMP05" as LAB
+  component "Quản lý nhà máy\nExcel tổng hợp, email" as QL
+  component "ATTP\nGhép hồ sơ mỗi 14 ngày" as ATTP
+}
+
+KHO --> ATTP : phiếu nhập, tồn
+KT --> ATTP : biên bản vận hành
+LAB --> ATTP : kết quả C14, % t-CA
+QL --> ATTP : báo cáo tuần
+KHO ..> KT : xuất NVL theo thỏa thuận
+LAB ..> KHO : kết quả đến chậm
+
+note bottom of ATTP
+  Không có một cơ sở dữ liệu chung.
+  Truy xuất lô phải lần từng tờ giấy và từng tệp.
+end note
+@enduml

@@ -1,0 +1,18 @@
+@startuml Hinh_2_5_CAPA
+title Hình 2.5 — Vòng đời CAPA
+skinparam shadowing false
+hide empty description
+
+[*] --> open : tự mở khi CCP fail\nhoặc lô bị từ chối
+open --> investigating : ghi nhận điều tra
+investigating --> action_pending : đã có hướng xử lý
+action_pending --> verification : đã ghi hành động
+verification --> closed : ATTP xác minh đủ hồ sơ
+closed --> [*]
+
+note right of closed
+  Cấm đóng nếu thiếu nguyên nhân gốc,
+  hành động, hướng xử lý hoặc xác minh.
+  Cùng một nguồn chỉ một phiếu đang mở.
+end note
+@enduml

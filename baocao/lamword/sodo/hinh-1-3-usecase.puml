@@ -1,0 +1,50 @@
+@startuml Hinh_1_3_Usecase
+title Hình 1.3 — Ca sử dụng tổng quát Digital QMS
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+
+actor "Thủ kho" as TK
+actor "Kỹ thuật" as KT
+actor "Lab" as LAB
+actor "QL nhà máy" as QL
+actor "ATTP" as ATTP
+actor "Quản trị" as AD
+
+rectangle "Hệ thống quản lý chất lượng số" {
+  usecase "Đăng nhập" as UC0
+  usecase "Nhập, xuất, tồn kho" as UC1
+  usecase "Vận hành mẻ sản xuất" as UC2
+  usecase "Nhập kết quả CCP / GC" as UC3
+  usecase "Gửi lô chờ giải phóng" as UC4
+  usecase "Giải phóng hoặc từ chối lô" as UC5
+  usecase "Xử lý CAPA" as UC6
+  usecase "Duyệt lệnh và giữ chỗ FEFO" as UC7
+  usecase "Xem hộ chiếu lô, mô phỏng thu hồi" as UC8
+  usecase "Tra cứu trợ lý chỉ đọc" as UC9
+  usecase "Quản lý tài khoản và hồ sơ" as UC10
+}
+
+TK --> UC0
+KT --> UC0
+LAB --> UC0
+QL --> UC0
+ATTP --> UC0
+AD --> UC0
+
+TK --> UC1
+KT --> UC2
+LAB --> UC3
+LAB --> UC4
+LAB --> UC6
+ATTP --> UC5
+ATTP --> UC6
+QL --> UC7
+TK --> UC8
+ATTP --> UC8
+QL --> UC8
+TK --> UC9
+LAB --> UC9
+ATTP --> UC9
+AD --> UC10
+@enduml

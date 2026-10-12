@@ -1,0 +1,31 @@
+@startuml Hinh_3_6_Trien_khai
+title Hình 3.6 — Triển khai demo
+skinparam shadowing false
+skinparam nodeStyle rectangle
+
+node "Máy phát triển" {
+  artifact "Vite dev :5173" as WEB
+  artifact "Uvicorn :8000" as API
+  database "oxeyns.db\nSQLite" as SQL
+}
+
+node "Docker Compose — demo / bảo vệ" {
+  artifact "web" as WEB2
+  artifact "api" as API2
+  database "PostgreSQL 16" as PG
+  artifact "pgAdmin" as PGA
+}
+
+node "Kiểm thử" {
+  artifact "pytest\nSQLite bộ nhớ" as PY
+  artifact "Playwright" as PW
+}
+
+WEB --> API : proxy /api
+API --> SQL
+WEB2 --> API2
+API2 --> PG
+PGA --> PG
+PY --> API
+PW --> WEB
+@enduml
