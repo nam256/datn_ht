@@ -1,0 +1,34 @@
+@startuml Hinh_3_11_Trang_thai_lo
+title Hình 3.11 — Trạng thái chất lượng của lô
+skinparam shadowing false
+hide empty description
+
+state "Cách ly" as cach_ly
+state "Đang lấy mẫu" as lay_mau
+state "Đang kiểm" as dang_kiem
+state "Chờ giải phóng" as cho_gp
+state "Đã giải phóng" as da_gp
+state "Từ chối" as tu_choi
+state "Kiểm lại" as kiem_lai
+
+[*] --> cach_ly : nhập kho,\nghi vào bảng lô hàng
+
+cach_ly --> lay_mau : phòng thí nghiệm,\nghi lịch sử trạng thái
+lay_mau --> dang_kiem : phòng thí nghiệm
+dang_kiem --> cho_gp : phòng thí nghiệm,\nđiểm kiểm soát 1 đạt,\nghi người gửi phê duyệt
+dang_kiem --> tu_choi : phòng thí nghiệm, không đạt
+dang_kiem --> kiem_lai : phòng thí nghiệm
+kiem_lai --> dang_kiem : phòng thí nghiệm kiểm lại
+
+cho_gp --> da_gp : an toàn thực phẩm,\nghi quyết định phê duyệt
+cho_gp --> tu_choi : an toàn thực phẩm từ chối
+
+da_gp --> [*]
+tu_choi --> [*]
+
+note right of cho_gp
+  Thành phẩm sau khi điểm kiểm soát 2 đạt
+  cũng được ghi là chờ giải phóng.
+  Không có bước nào tự ghi đã giải phóng.
+end note
+@enduml

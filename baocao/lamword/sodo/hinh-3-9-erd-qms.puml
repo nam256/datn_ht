@@ -1,0 +1,125 @@
+@startuml Hinh_3_9_ERD_qms
+title Hình 3.9 — Thực thể lớp quản lý chất lượng số
+skinparam shadowing false
+skinparam linetype ortho
+hide circle
+hide methods
+
+entity "Lô hàng" as batch {
+  * Mã
+  --
+  Mã lô
+  Trạng thái chất lượng
+  Kết quả điểm kiểm soát 1
+  Hạn dùng
+}
+
+entity "Người dùng" as users {
+  * Mã
+  --
+  Tên đăng nhập
+  Vai trò
+}
+
+entity "Lịch sử trạng thái lô" as hist {
+  * Mã
+  --
+  * Mã lô
+  Trạng thái trước
+  Trạng thái sau
+  Lý do
+  Ghi chú
+  * Người đổi
+  Thời điểm
+}
+
+entity "Phê duyệt chất lượng" as qa {
+  * Mã
+  --
+  * Mã lô
+  * Người gửi
+  Người ký
+  Quyết định
+  Thời điểm gửi
+  Thời điểm ký
+}
+
+entity "Phiếu giữ chỗ" as res {
+  * Mã
+  --
+  * Mã lệnh
+  * Mã lô
+  Số lượng
+  Trạng thái : đang giữ | đã dùng | đã giải tỏa
+}
+
+entity "Lệnh sản xuất" as po {
+  * Mã
+  --
+  Số lệnh
+  Trạng thái
+}
+
+entity "Phiếu khắc phục" as capa {
+  * Mã
+  --
+  Loại nguồn
+  Mã nguồn
+  Lý do
+  Nguyên nhân gốc
+  Hành động đã làm
+  Hạn xử lý
+  Hướng xử lý
+  Trạng thái
+  * Người tạo
+  Người xác minh
+  Người đóng
+}
+
+entity "Phiên mô phỏng thu hồi" as recall {
+  * Mã
+  --
+  * Mã lô gốc
+  Lý do
+  * Người chạy
+  Thời gian chạy
+  Kết quả
+}
+
+entity "Lần nhập sắc ký" as gc {
+  * Mã
+  --
+  Tên tệp
+  Mã kiểm tra nội dung <<duy nhất>>
+  Số dòng
+  * Người nhập
+}
+
+entity "Nhật ký câu hỏi trợ lý" as ai {
+  * Mã
+  --
+  * Người hỏi
+  Câu hỏi
+  Việc tra cứu đã gọi
+}
+
+batch ||--o{ hist
+batch ||--o{ qa
+batch ||--o{ res
+batch ||--o{ recall
+po ||--o{ res
+users ||--o{ hist
+users ||--o{ qa
+users ||--o{ capa
+users ||--o{ recall
+users ||--o{ gc
+users ||--o{ ai
+
+note bottom of capa
+  Loại nguồn và mã nguồn trỏ tới
+  kết quả thí nghiệm, biên bản vận hành
+  hoặc lô hàng.
+  Không dùng một khóa ngoại cứng
+  vì nguồn không cùng một bảng.
+end note
+@enduml

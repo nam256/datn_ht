@@ -1,0 +1,35 @@
+@startuml Hinh_3_13_Lenh
+title Hình 3.13 — Trạng thái lệnh sản xuất và phiếu giữ chỗ
+skinparam shadowing false
+
+state "Trạng thái lệnh sản xuất" as PO {
+  state "Nháp" as nhap
+  state "Đã duyệt" as duyet
+  state "Đang chạy" as chay
+  state "Hoàn thành" as xong
+  state "Đã hủy" as huy
+  [*] --> nhap
+  nhap --> duyet : đủ hàng
+  nhap --> huy
+  duyet --> chay
+  duyet --> huy : phiếu giữ chỗ chuyển sang đã giải tỏa
+  chay --> xong : tạo lô thành phẩm
+  chay --> huy : lập phiếu nhập hoàn hàng
+  xong --> [*]
+  huy --> [*]
+}
+
+state "Trạng thái phiếu giữ chỗ" as RS {
+  state "Đang giữ" as dang_giu
+  state "Đã dùng" as da_dung
+  state "Đã giải tỏa" as giai_toa
+  [*] --> dang_giu
+  dang_giu --> da_dung : kèm phiếu xuất kho
+  dang_giu --> giai_toa
+  da_dung --> [*]
+  giai_toa --> [*]
+}
+
+duyet --> dang_giu : cùng một giao dịch
+chay --> da_dung
+@enduml

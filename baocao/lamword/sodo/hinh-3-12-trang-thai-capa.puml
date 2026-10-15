@@ -1,0 +1,27 @@
+@startuml Hinh_3_12_CAPA
+title Hình 3.12 — Trạng thái phiếu khắc phục
+skinparam shadowing false
+hide empty description
+
+state "Mở" as mo
+state "Đang điều tra" as dieu_tra
+state "Chờ hành động" as cho_hd
+state "Chờ xác minh" as xac_minh
+state "Đã đóng" as dong
+
+[*] --> mo : tạo một phiếu khi điểm kiểm soát\nkhông đạt hoặc lô bị từ chối
+mo --> dieu_tra
+dieu_tra --> cho_hd
+cho_hd --> xac_minh
+xac_minh --> dong : ghi người đóng và thời điểm đóng
+dong --> [*]
+
+note right of dong
+  Không chuyển sang đã đóng
+  nếu thiếu nguyên nhân gốc,
+  hành động đã làm, hướng xử lý
+  hoặc lời xác minh.
+  Cùng một nguồn chỉ có
+  một phiếu chưa đóng.
+end note
+@enduml

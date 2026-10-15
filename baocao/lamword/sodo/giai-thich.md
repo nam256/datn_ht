@@ -103,3 +103,39 @@ Hai nút máy là hai cách chạy, không phải hai sản phẩm. Máy phát t
 File: `hinh-3-7-ca-demo.puml`
 
 Một đường thẳng từ nhập quế đến xuất CSV thu hồi, dùng khi bảo vệ hoặc khi viết biên bản chạy thử. Mỗi bước là một vai trò khác nhau, nên ca này cũng là kịch bản phân quyền: thủ kho không xuất hiện lại ở bước giải phóng, thành phẩm không bị bỏ qua trạng thái chờ. Sơ đồ không chứa nhánh lỗi; các nhánh đó đã có ở Hình 3.1, 3.2 và 3.3.
+
+## Hình 3.8 — Thực thể nền
+
+File: `hinh-3-8-erd-nen.puml`
+
+Hình vẽ các bảng kho, sản xuất và Lab. `stock_batches` đứng giữa: thuộc vật tư và kho, có thể thuộc nhà cung cấp, có nhiều phiếu nhập xuất, nhiều lần dùng trong mẻ và nhiều kết quả Lab. Lệnh sản xuất nối ra lô thành phẩm bằng `output_batch_id`. Các mũi tên từ `users` chỉ người tạo phiếu, người tạo lệnh, người ghi vận hành và người ghi kết quả Lab. Nhật ký không có mũi tên ngược lại bảng nghiệp vụ vì cột `entity` và `entity_id` là chuỗi, không phải một khóa ngoại duy nhất.
+
+## Hình 3.9 — Thực thể lớp chất lượng số
+
+File: `hinh-3-9-erd-qms.puml`
+
+Hình chỉ thêm những bảng luận văn gắn vào lô và người dùng. Lịch sử trạng thái và phê duyệt chất lượng bám `stock_batches`. Phiếu giữ chỗ bám cả lô và lệnh. CAPA có chú thích riêng: `source_type` với `source_id` thay cho một khóa ngoại, vì nguồn có thể là kết quả Lab, biên bản vận hành hoặc chính lô bị từ chối. Phiên thu hồi, lần nhập sắc ký và nhật ký trợ lý đều trỏ về người thực hiện, không trỏ sang một bảng làm thay đổi tồn.
+
+## Hình 3.10 — Đường truy xuất
+
+File: `hinh-3-10-duong-truy-xuat.puml`
+
+Năm khối là năm chỗ dữ liệu mà thuật toán thu hồi đi qua. Mũi tên liền là đường đọc: lô nguyên liệu, dòng sử dụng, lệnh, phiếu xuất, lô thành phẩm, rồi có thể quay lại dòng sử dụng nếu bán thành phẩm đi vào mẻ sau. Mũi tên đứt từ lô gốc sang phiên mô phỏng là đường ghi duy nhất, và đường đó không sửa lô gốc.
+
+## Hình 3.11 — Trạng thái lô trong cơ sở dữ liệu
+
+File: `hinh-3-11-trang-thai-lo.puml`
+
+Mỗi cạnh tương ứng một lần ghi `quality_status` và một dòng lịch sử. Nhãn trên cạnh ghi thêm bảng phụ khi bước đó tạo chữ ký: gửi duyệt thì có `quality_approvals`, giải phóng hoặc từ chối thì điền quyết định. Chú thích nhắc thành phẩm cũng dừng ở chờ giải phóng.
+
+## Hình 3.12 — Trạng thái CAPA trong cơ sở dữ liệu
+
+File: `hinh-3-12-trang-thai-capa.puml`
+
+Năm giá trị là năm giá trị hợp lệ của cột `status`. Không có cạnh nhảy. Chú thích khóa điều kiện đóng và điều kiện chống hai phiếu mở cho cùng một nguồn.
+
+## Hình 3.13 — Trạng thái lệnh và giữ chỗ
+
+File: `hinh-3-13-trang-thai-lenh.puml`
+
+Hai máy trạng thái là hai cột `status` trên hai bảng. Mũi tên nối giữa chúng đánh dấu hai thời điểm phải nằm trong một giao dịch: duyệt lệnh thì tạo phiếu đang giữ, bắt đầu mẻ thì chuyển phiếu đó sang đã dùng cùng với phiếu xuất.

@@ -1,0 +1,25 @@
+@startuml Hinh_3_10_Truy_xuat
+title Hình 3.10 — Đường dữ liệu truy xuất và mô phỏng thu hồi
+skinparam shadowing false
+skinparam linetype ortho
+
+rectangle "Lô nguyên liệu\nđã được giải phóng" as NVL
+rectangle "Dòng sử dụng\nnguyên liệu" as USE
+rectangle "Lệnh sản xuất" as PO
+rectangle "Phiếu xuất kho" as OUT
+rectangle "Lô thành phẩm\nghi mẻ đã tạo ra lô" as TP
+rectangle "Phiên mô phỏng\nchỉ ghi kết quả đọc" as REC
+
+NVL --> USE : theo mã lô
+USE --> PO : theo mã lệnh
+USE --> OUT : theo mã phiếu xuất
+PO --> TP : theo mã lô thành phẩm
+TP --> USE : nếu bán thành phẩm\nđi vào mẻ sau
+NVL ..> REC : mã lô gốc\nkhông sửa lô nguyên liệu
+
+note right of REC
+  Duyệt nhiều tầng bằng cách lặp
+  nguyên liệu, lần sử dụng, lệnh, lô đầu ra.
+  Những nút đã gặp thì bỏ qua để không lặp vòng.
+end note
+@enduml

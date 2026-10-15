@@ -1,0 +1,168 @@
+@startuml Hinh_3_8_ERD_nen
+title Hình 3.8 — Thực thể nền kho, sản xuất và Lab
+skinparam shadowing false
+skinparam linetype ortho
+hide circle
+hide methods
+
+entity "Người dùng" as users {
+  * Mã
+  --
+  Tên đăng nhập <<duy nhất>>
+  Mật khẩu đã băm
+  Họ tên
+  Vai trò
+  Còn hoạt động
+  Ảnh đại diện
+}
+
+entity "Vật tư" as mat {
+  * Mã
+  --
+  Mã vật tư <<duy nhất>>
+  Tên
+  Loại : nguyên liệu | bán thành phẩm | thành phẩm
+  Đơn vị tính
+  Tồn tối thiểu
+  Ảnh vật tư
+  Còn sử dụng
+}
+
+entity "Nhà cung cấp" as sup {
+  * Mã
+  --
+  Mã nhà cung cấp <<duy nhất>>
+  Tên
+  Liên hệ
+}
+
+entity "Kho" as wh {
+  * Mã
+  --
+  Mã kho <<duy nhất>>
+  Tên kho
+}
+
+entity "Lô hàng" as batch {
+  * Mã
+  --
+  Mã lô <<duy nhất>>
+  * Mã vật tư
+  Mã nhà cung cấp
+  * Mã kho
+  Số lượng đang có
+  Chỉ số C14
+  Kết quả điểm kiểm soát 1
+  Trạng thái chất lượng
+  Ngày sản xuất
+  Hạn dùng
+  Mã mẻ tạo ra lô
+}
+
+entity "Phiếu kho" as mov {
+  * Mã
+  --
+  Loại phiếu : nhập | xuất
+  * Mã lô
+  Số lượng
+  Số phiếu
+  Mã mẻ sản xuất
+  * Người lập
+}
+
+entity "Lệnh sản xuất" as po {
+  * Mã
+  --
+  Số lệnh <<duy nhất>>
+  * Vật tư thành phẩm
+  Số lượng kế hoạch
+  Số lượng thực tế
+  Trạng thái
+  Loại mẻ
+  Mã lô thành phẩm
+  * Người tạo
+  Người duyệt
+}
+
+entity "Dòng sử dụng nguyên liệu" as use {
+  * Mã
+  --
+  * Mã lệnh
+  * Mã lô
+  Số lượng
+  Mã phiếu xuất
+}
+
+entity "Biên bản vận hành" as op {
+  * Mã
+  --
+  * Mã lệnh
+  Nhiệt độ
+  Áp suất
+  Nhiệt độ đỉnh
+  Hàm lượng t-CA
+  Kết quả điểm kiểm soát 2
+  * Người ghi
+}
+
+entity "Kết quả thí nghiệm" as lab {
+  * Mã
+  --
+  Mã lệnh
+  Mã lô
+  Loại phép thử
+  Chỉ số C14
+  Hàm lượng t-CA
+  Dữ liệu sắc ký
+  Kết quả
+  * Người nhập
+}
+
+entity "Yêu cầu mua hàng" as pr {
+  * Mã
+  --
+  * Mã vật tư
+  Số lượng đề nghị
+  Trạng thái
+  * Người tạo
+}
+
+entity "Biên bản phối trộn" as mix {
+  * Mã
+  --
+  * Mã lệnh
+  Công thức
+  Số lượng phối
+  * Người lập
+}
+
+entity "Nhật ký thao tác" as audit {
+  * Mã
+  --
+  Người thực hiện
+  Hành động
+  Bảng bị tác động
+  Mã bản ghi
+  Nội dung
+}
+
+mat ||--o{ batch
+sup |o--o{ batch
+wh ||--o{ batch
+batch ||--o{ mov
+batch ||--o{ use
+batch ||--o{ lab
+po ||--o{ use
+po ||--o{ op
+po ||--o{ lab
+po ||--o{ mix
+po ||--o{ mov
+po |o--o| batch : lô thành phẩm
+mat ||--o{ po
+mat ||--o{ pr
+users ||--o{ mov
+users ||--o{ po
+users ||--o{ op
+users ||--o{ lab
+users ||--o{ audit
+@enduml

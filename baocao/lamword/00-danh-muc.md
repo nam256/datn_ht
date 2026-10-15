@@ -30,3 +30,9 @@ Cách ra ảnh: mở file `.puml` bằng extension PlantUML trong Cursor, hoặc
 | 3.5 Nhập sắc ký | `sodo/hinh-3-5-gc-import.puml` | Chương 3, mục 3.6 |
 | 3.6 Triển khai | `sodo/hinh-3-6-trien-khai.puml` | Chương 3, mục 3.1 |
 | 3.7 Ca chạy thử | `sodo/hinh-3-7-ca-demo.puml` | Chương 3, mục 3.9 |
+| 3.8 Thực thể nền kho–sản xuất–Lab | `sodo/hinh-3-8-erd-nen.puml` | Chương 3, mục 3.10.1 |
+| 3.9 Thực thể lớp chất lượng số | `sodo/hinh-3-9-erd-qms.puml` | Chương 3, mục 3.10.2 |
+| 3.10 Đường truy xuất | `sodo/hinh-3-10-duong-truy-xuat.puml` | Chương 3, mục 3.10.3 |
+| 3.11 Trạng thái lô trong CSDL | `sodo/hinh-3-11-trang-thai-lo.puml` | Chương 3, mục 3.10.4 |
+| 3.12 Trạng thái CAPA trong CSDL | `sodo/hinh-3-12-trang-thai-capa.puml` | Chương 3, mục 3.10.4 |
+| 3.13 Trạng thái lệnh và giữ chỗ | `sodo/hinh-3-13-trang-thai-lenh.puml` | Chương 3, mục 3.10.4 |
