@@ -552,10 +552,19 @@ export async function getBatchPassport(batchNo: string, qrToken?: string | null)
   return request(`/reports/batch-passport/${encodeURIComponent(batchNo)}${qs}`);
 }
 
+export type LanInterface = {
+  name: string;
+  ip: string;
+  origin: string;
+  virtual: boolean;
+  active: boolean;
+};
+
 export async function getLanOrigins(frontendPort?: number): Promise<{
   frontend_port: number;
   origins: string[];
   ips: string[];
+  interfaces?: LanInterface[];
 }> {
   const port = frontendPort ?? Number(window.location.port || 5173);
   const qs = new URLSearchParams({ frontend_port: String(port) });
@@ -691,12 +700,13 @@ function ensureNamedBlob(blob: Blob, filename: string): Blob {
   return blob;
 }
 
-/** Tải file: PC dùng download attribute; điện thoại ưu tiên Share / mở tab xem PDF. */
+/** Tải file: PC lưu thẳng vào máy; điện thoại mới mở sheet Chia sẻ. */
 export async function saveBlob(blob: Blob, filename: string): Promise<"downloaded" | "shared" | "opened"> {
   const fileBlob = ensureNamedBlob(blob, filename);
 
-  // Android Chrome / iOS Safari có hỗ trợ: mở sheet Chia sẻ → Lưu vào Files / Tải xuống
-  if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+  // Windows/macOS cũng có navigator.share — gọi trên PC sẽ mở hộp Share thay vì tải file.
+  // Chỉ dùng Share trên điện thoại, nơi thuộc tính download thường bị bỏ qua.
+  if (isLikelyMobileBrowser() && typeof navigator !== "undefined" && typeof navigator.share === "function") {
     try {
       const file = new File([fileBlob], filename, {
         type: fileBlob.type || "application/octet-stream",

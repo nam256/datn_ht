@@ -7,6 +7,7 @@ import {
   getBatchQr,
   getLanOrigins,
   getTraceSuggestions,
+  type LanInterface,
   traceBatch,
   type BatchPassport,
   type BatchTraceSuggest,
@@ -75,6 +76,7 @@ export default function Trace({ user }: Props) {
   const [qrTarget, setQrTarget] = useState("");
   const [qrBase, setQrBase] = useState(() => window.location.origin.replace(/\/$/, ""));
   const [lanOrigins, setLanOrigins] = useState<string[]>([]);
+  const [lanIfaces, setLanIfaces] = useState<LanInterface[]>([]);
   const [qrBusy, setQrBusy] = useState(false);
   const [qrExpiresHours, setQrExpiresHours] = useState(4);
   const [reason, setReason] = useState("");
@@ -100,6 +102,12 @@ export default function Trace({ user }: Props) {
       const result = await getLanOrigins();
       const origins = result.origins.map((item) => item.replace(/\/$/, ""));
       setLanOrigins(origins);
+      setLanIfaces(
+        (result.interfaces ?? []).map((item) => ({
+          ...item,
+          origin: item.origin.replace(/\/$/, ""),
+        })),
+      );
       const force = Boolean(options?.forcePick);
       if (force || !currentBase || isLoopbackOrigin(currentBase) || !origins.includes(currentBase)) {
         const next = pickPreferredQrBase(window.location.origin, origins);
@@ -463,9 +471,19 @@ export default function Trace({ user }: Props) {
                       Trang hiện tại — {window.location.origin}
                     </option>
                   ) : null}
-                  {lanOrigins.map((origin) => (
-                    <option key={origin} value={origin}>
-                      Wi‑Fi / LAN — {origin}
+                  {(lanIfaces.length > 0
+                    ? lanIfaces
+                    : lanOrigins.map((origin) => ({
+                        name: "LAN",
+                        ip: "",
+                        origin,
+                        virtual: false,
+                        active: false,
+                      }))
+                  ).map((iface) => (
+                    <option key={iface.origin} value={iface.origin}>
+                      {iface.name || "LAN"}
+                      {iface.active ? " (mạng đang dùng)" : ""} — {iface.origin}
                     </option>
                   ))}
                   {isLoopbackOrigin(window.location.origin) ? (
@@ -504,8 +522,10 @@ export default function Trace({ user }: Props) {
               </p>
               <p className="section-description">
                 Điện thoại quét → đăng nhập → xem hộ chiếu → bấm <strong>Tải chứng nhận</strong>.
-                QR có token hết hạn sau <strong>{qrExpiresHours} giờ</strong> (chống quét trộm dùng lâu).
-                Đổi Wi‑Fi / hết hạn thì bấm <strong>Làm mới IP + QR</strong>.
+                Điện thoại phải cùng Wi‑Fi với máy tính. 4G/5G không mở được trang này.
+                Nếu máy tính đang nối vào điểm phát của điện thoại, bấm <strong>Làm mới IP + QR</strong> rồi
+                quét bằng một điện thoại khác — chính máy đang phát sóng thường không vào được máy tính.
+                QR hết hạn sau <strong>{qrExpiresHours} giờ</strong>. Đổi mạng thì bấm <strong>Làm mới IP + QR</strong>.
               </p>
             </section>
             )}

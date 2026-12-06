@@ -2,6 +2,7 @@ import csv
 import io
 import json
 import socket
+import sys
 from datetime import datetime, timedelta
 from urllib.parse import quote
 
@@ -347,30 +348,216 @@ def batch_passport(
     )
 
 
-def _lan_ipv4_addresses() -> list[str]:
-    """IPv4 LAN hiện tại của máy (bỏ loopback / link-local)."""
-    found: list[str] = []
-    try:
-        hostname = socket.gethostname()
-        for info in socket.getaddrinfo(hostname, None, socket.AF_INET, socket.SOCK_STREAM):
-            ip = info[4][0]
-            if ip.startswith("127.") or ip.startswith("169.254."):
-                continue
-            if ip not in found:
-                found.append(ip)
-    except OSError:
-        pass
-    # Bổ sung IP "đi ra ngoài" theo route mặc định (thường đúng Wi‑Fi đang dùng)
+# Card ảo: điện thoại cùng Wi-Fi không định tuyến tới các dải này.
+_VIRTUAL_ADAPTER_MARKERS = (
+    "vmware",
+    "virtualbox",
+    "hyper-v",
+    "vethernet",
+    "wsl",
+    "docker",
+    "vpn",
+    "tap-windows",
+    "tunnel",
+    "bluetooth",
+    "loopback",
+    "pseudo",
+    "openvpn",
+    "wireguard",
+    "hamachi",
+    "zerotier",
+    "tailscale",
+    "npcap",
+    "virtual",
+    "anyconnect",
+)
+
+
+def _default_route_ipv4() -> str | None:
+    """IP của card đang đi ra internet — đúng Wi-Fi / điểm phát đang dùng."""
     try:
         probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         probe.connect(("8.8.8.8", 80))
         ip = probe.getsockname()[0]
         probe.close()
-        if ip and not ip.startswith("127.") and ip not in found:
-            found.insert(0, ip)
+    except OSError:
+        return None
+    if not ip or ip.startswith("127.") or ip.startswith("169.254."):
+        return None
+    return ip
+
+
+def _is_virtual_adapter(name: str) -> bool:
+    lowered = name.lower()
+    if "*" in name:
+        return True
+    return any(marker in lowered for marker in _VIRTUAL_ADAPTER_MARKERS)
+
+
+def _usable_ipv4(ip: str) -> bool:
+    return bool(ip) and not ip.startswith("127.") and not ip.startswith("169.254.")
+
+
+def _windows_ipv4_interfaces() -> list[dict]:
+    """Liệt kê IPv4 đang Up, kèm tên card (để loại VMware / VPN)."""
+    import ctypes
+    from ctypes import wintypes
+
+    class _SockAddr(ctypes.Structure):
+        _fields_ = [("sa_family", wintypes.USHORT), ("sa_data", ctypes.c_byte * 14)]
+
+    class _SocketAddress(ctypes.Structure):
+        _fields_ = [("lpSockaddr", ctypes.POINTER(_SockAddr)), ("iSockaddrLength", ctypes.c_int)]
+
+    class _Unicast(ctypes.Structure):
+        pass
+
+    _Unicast._fields_ = [
+        ("Length", wintypes.ULONG),
+        ("Flags", wintypes.DWORD),
+        ("Next", ctypes.POINTER(_Unicast)),
+        ("Address", _SocketAddress),
+        ("PrefixOrigin", ctypes.c_int),
+        ("SuffixOrigin", ctypes.c_int),
+        ("DadState", ctypes.c_int),
+        ("ValidLifetime", wintypes.ULONG),
+        ("PreferredLifetime", wintypes.ULONG),
+        ("LeaseLifetime", wintypes.ULONG),
+        ("OnLinkPrefixLength", ctypes.c_uint8),
+    ]
+
+    class _Adapter(ctypes.Structure):
+        pass
+
+    _Adapter._fields_ = [
+        ("Length", wintypes.ULONG),
+        ("IfIndex", wintypes.DWORD),
+        ("Next", ctypes.POINTER(_Adapter)),
+        ("AdapterName", ctypes.c_char_p),
+        ("FirstUnicastAddress", ctypes.POINTER(_Unicast)),
+        ("FirstAnycastAddress", ctypes.c_void_p),
+        ("FirstMulticastAddress", ctypes.c_void_p),
+        ("FirstDnsServerAddress", ctypes.c_void_p),
+        ("DnsSuffix", ctypes.c_wchar_p),
+        ("Description", ctypes.c_wchar_p),
+        ("FriendlyName", ctypes.c_wchar_p),
+        ("PhysicalAddress", ctypes.c_ubyte * 8),
+        ("PhysicalAddressLength", wintypes.DWORD),
+        ("Flags", wintypes.DWORD),
+        ("Mtu", wintypes.DWORD),
+        ("IfType", wintypes.DWORD),
+        ("OperStatus", ctypes.c_int),
+    ]
+
+    af_inet = 2
+    if_oper_up = 1
+    dad_preferred = 4
+    flags = 0x0002 | 0x0004 | 0x0008
+    size = wintypes.ULONG(16_000)
+    buffer = ctypes.create_string_buffer(size.value)
+    get_adapters = ctypes.WinDLL("iphlpapi").GetAdaptersAddresses
+    get_adapters.argtypes = [
+        wintypes.ULONG,
+        wintypes.ULONG,
+        ctypes.c_void_p,
+        ctypes.POINTER(_Adapter),
+        ctypes.POINTER(wintypes.ULONG),
+    ]
+    get_adapters.restype = wintypes.ULONG
+
+    def call() -> int:
+        return int(
+            get_adapters(
+                af_inet,
+                flags,
+                None,
+                ctypes.cast(buffer, ctypes.POINTER(_Adapter)),
+                ctypes.byref(size),
+            )
+        )
+
+    status = call()
+    if status == 111:
+        buffer = ctypes.create_string_buffer(size.value)
+        status = call()
+    if status != 0:
+        raise OSError(f"GetAdaptersAddresses failed: {status}")
+
+    found: list[dict] = []
+    seen: set[str] = set()
+    adapter = ctypes.cast(buffer, ctypes.POINTER(_Adapter))
+    guard = 0
+    while adapter and guard < 64:
+        guard += 1
+        current = adapter.contents
+        name = current.FriendlyName or ""
+        if current.OperStatus == if_oper_up:
+            unicast = current.FirstUnicastAddress
+            hops = 0
+            while unicast and hops < 16:
+                hops += 1
+                entry = unicast.contents
+                sockaddr = entry.Address.lpSockaddr
+                if sockaddr and sockaddr.contents.sa_family == af_inet and entry.DadState == dad_preferred:
+                    raw = ctypes.string_at(ctypes.addressof(sockaddr.contents), 8)
+                    ip = ".".join(str(byte) for byte in raw[4:8])
+                    if _usable_ipv4(ip) and ip not in seen:
+                        seen.add(ip)
+                        found.append(
+                            {
+                                "name": name or "LAN",
+                                "ip": ip,
+                                "virtual": _is_virtual_adapter(name),
+                                "iftype": int(current.IfType),
+                            }
+                        )
+                unicast = entry.Next
+        adapter = current.Next
+    return found
+
+
+def _socket_ipv4_interfaces() -> list[dict]:
+    found: list[dict] = []
+    seen: set[str] = set()
+    try:
+        hostname = socket.gethostname()
+        for info in socket.getaddrinfo(hostname, None, socket.AF_INET, socket.SOCK_STREAM):
+            ip = info[4][0]
+            if not _usable_ipv4(ip) or ip in seen:
+                continue
+            seen.add(ip)
+            found.append({"name": "LAN", "ip": ip, "virtual": False, "iftype": 0})
     except OSError:
         pass
     return found
+
+
+def _lan_interfaces() -> list[dict]:
+    """Card thật, IP mạng đang dùng đứng đầu. Bỏ VMware/VPN/loopback."""
+    default_ip = _default_route_ipv4()
+    raw: list[dict] = []
+    if sys.platform == "win32":
+        try:
+            raw = _windows_ipv4_interfaces()
+        except OSError:
+            raw = []
+    if not raw:
+        raw = _socket_ipv4_interfaces()
+        if default_ip and all(item["ip"] != default_ip for item in raw):
+            raw.insert(0, {"name": "LAN", "ip": default_ip, "virtual": False, "iftype": 0})
+
+    real = [item for item in raw if not item["virtual"]]
+    chosen = real or raw
+
+    def rank(item: dict) -> tuple:
+        on_default = item["ip"] == default_ip
+        wifi_first = 0 if item.get("iftype") == 71 else 1
+        return (0 if on_default else 1, wifi_first, str(item.get("name", "")).lower(), item["ip"])
+
+    chosen.sort(key=rank)
+    for item in chosen:
+        item["active"] = item["ip"] == default_ip
+    return chosen
 
 
 @router.get("/lan-origins")
@@ -378,10 +565,31 @@ def lan_origins(
     frontend_port: int = Query(5173, ge=1, le=65535),
     _: User = Depends(get_current_user),
 ):
-    """Gợi ý origin LAN để nhúng vào QR khi đổi Wi‑Fi / IP."""
-    ips = _lan_ipv4_addresses()
-    origins = [f"http://{ip}:{frontend_port}" for ip in ips]
-    return {"frontend_port": frontend_port, "origins": origins, "ips": ips}
+    """Gợi ý origin LAN để nhúng vào QR. Ưu tiên Wi-Fi đang dùng, bỏ card ảo."""
+    interfaces = []
+    origins: list[str] = []
+    ips: list[str] = []
+    for item in _lan_interfaces():
+        origin = f"http://{item['ip']}:{frontend_port}"
+        if origin in origins:
+            continue
+        origins.append(origin)
+        ips.append(item["ip"])
+        interfaces.append(
+            {
+                "name": item["name"],
+                "ip": item["ip"],
+                "origin": origin,
+                "virtual": bool(item["virtual"]),
+                "active": bool(item["active"]),
+            }
+        )
+    return {
+        "frontend_port": frontend_port,
+        "origins": origins,
+        "ips": ips,
+        "interfaces": interfaces,
+    }
 
 
 @router.get("/batch-qr/{batch_no}")
