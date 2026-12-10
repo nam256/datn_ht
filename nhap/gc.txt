@@ -1,0 +1,29 @@
+1. Tạo file Excel dữ liệu mẫu gồm 5 trường hợp giám sát
+File Excel có dữ liệu cho cả hai chỉ tiêu:
+- C14: Chỉ số C14.
+- tCA: Hàm lượng t-Cinnamic Aldehyde.
+Gồm 5 trường hợp khác nhau:
+Trường hợp	Dữ liệu mẫu	Ý nghĩa
+1	Giá trị ổn định	Nằm trong giới hạn kiểm soát
+2	Giá trị dao động nhẹ	Biến động bình thường
+3	Giá trị gần giới hạn	Cần theo dõi
+4	Giá trị vượt giới hạn trên	Cảnh báo bất thường
+5	Giá trị thấp hơn giới hạn dưới	Cảnh báo bất thường
+
+Mỗi trường hợp có nhiều bản ghi để đủ dữ liệu hiển thị biểu đồ SPC (tối thiểu 10 điểm/analyte).
+2. Bổ sung kết luận dưới biểu đồ SPC
+Sau biểu đồ thêm một khu vực Nhận xét và kết luận, ví dụ:
+- Kết quả nằm trong giới hạn kiểm soát: Quá trình đang ổn định.
+- Có điểm vượt giới hạn: Cần kiểm tra nguyên nhân và đánh giá lô sản xuất.
+- Có xu hướng biến động bất thường: Cần tiếp tục theo dõi.
+Kết luận phải thay đổi theo dữ liệu thực tế, không hiển thị cố định.
+3. Giải thích sai số và giới hạn kiểm soát
+Bổ sung phần giải thích ngay bên dưới biểu đồ:
+- Sai số: Mức chênh lệch giữa giá trị đo được và giá trị trung bình của các mẫu.
+- Đường trung tâm (CL): Giá trị trung bình.
+- Giới hạn trên (UCL): Trung bình + 3σ.
+- Giới hạn dưới (LCL): Trung bình − 3σ.
+- Nằm trong khoảng: Giá trị nằm giữa UCL và LCL.
+- Vượt khoảng: Giá trị lớn hơn UCL hoặc nhỏ hơn LCL, cần kiểm tra bất thường.
+Lưu ý: Vượt giới hạn kiểm soát SPC không đồng nghĩa ngay với việc sản phẩm không đạt tiêu chuẩn chất lượng.
+4. tải file mẫu sẳn trên giao diện

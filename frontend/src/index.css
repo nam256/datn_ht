@@ -2759,6 +2759,33 @@ body:has(.trace-page--scan) .assistant-widget {
 .spc-chart__limit { stroke: var(--color-danger); stroke-width: 1.5; stroke-dasharray: 6 5; }
 .spc-chart__mean { stroke: var(--color-muted); stroke-width: 1; stroke-dasharray: 3 4; }
 .spc-chart__label { fill: var(--color-muted); font-size: 12px; }
+.spc-panel__filters {
+  display: flex;
+  gap: var(--space-3);
+  align-items: end;
+}
+.spc-panel__filters label { min-width: 140px; }
+.spc-notes, .spc-explain { margin-top: var(--space-4); }
+.spc-notes h3, .spc-explain h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+  color: var(--color-heading);
+}
+.spc-conclusion .alert-banner { margin-bottom: var(--space-2); }
+.spc-conclusion .alert-banner:last-child { margin-bottom: 0; }
+.spc-explain ul {
+  margin: 0;
+  padding-left: 1.15rem;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+}
+.spc-explain li + li { margin-top: 0.35rem; }
+.spc-footnote {
+  margin: var(--space-3) 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
 .assistant-widget {
   position: fixed;
   right: var(--space-5);

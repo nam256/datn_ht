@@ -443,6 +443,7 @@ export type SpcPoint = {
   tested_at: string;
   batch_no: string;
   out_of_control: boolean;
+  case?: string | null;
 };
 
 export type SpcResult = {
