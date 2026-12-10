@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -18,12 +20,13 @@ from app.services.ccp import evaluate_ccp1, evaluate_ccp2
 from app.services.gc_import import (
     MAX_FILE_SIZE,
     GcImportValidationError,
+    case_from_gc_data,
     import_gc_csv,
 )
 from app.services.spc import calculate_spc
 
 router = APIRouter(prefix="/lab", tags=["lab"])
-GC_MIME_TYPES = {"text/csv", "application/vnd.ms-excel"}
+GC_SUFFIXES = {".csv", ".xlsx"}
 
 
 @router.get("/tests", response_model=list[LabTestOut])
@@ -51,10 +54,11 @@ async def gc_import(
     db: Session = Depends(get_db),
     user: User = Depends(require_roles(UserRole.lab, UserRole.admin)),
 ):
-    if file.content_type not in GC_MIME_TYPES:
+    suffix = Path(file.filename or "").suffix.lower()
+    if suffix not in GC_SUFFIXES:
         raise HTTPException(
             status_code=415,
-            detail="Chỉ chấp nhận tệp CSV (text/csv hoặc application/vnd.ms-excel).",
+            detail="Chỉ chấp nhận tệp CSV (.csv) hoặc Excel (.xlsx).",
         )
     content = await file.read(MAX_FILE_SIZE + 1)
     if len(content) > MAX_FILE_SIZE:
@@ -88,7 +92,7 @@ async def gc_import(
         raise HTTPException(
             status_code=422,
             detail={
-                "message": "Tệp CSV không hợp lệ.",
+                "message": "Tệp không hợp lệ.",
                 "imported": 0,
                 "errors": exc.errors,
             },
@@ -136,6 +140,7 @@ def get_spc(
             tested_at=test.created_at,
             batch_no=batch_no or "—",
             out_of_control=point.out_of_control,
+            case=case_from_gc_data(test.gc_data),
         )
         for point, (test, batch_no) in zip(result.points, records)
     ]

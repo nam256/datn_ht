@@ -8,20 +8,22 @@ from datetime import datetime
 
 from sqlalchemy.orm import Session
 
-from app.models import CCPStatus, GcImport, LabTest, StockBatch
+from app.models import CCPStatus, GcImport, LabTest, Material, StockBatch, Warehouse
 from app.services.capa import create_capa_for_failure
 from app.services.ccp import evaluate_ccp1, evaluate_ccp2
 
 MAX_FILE_SIZE = 1024 * 1024
 MAX_ROWS = 1000
 REQUIRED_COLUMNS = {"batch_no", "analyte", "value", "unit"}
-OPTIONAL_COLUMNS = {"tested_at"}
+OPTIONAL_COLUMNS = {"tested_at", "case"}
 ALLOWED_ANALYTES = {"C14", "tCA"}
+ALLOWED_CASES = {"1", "2", "3", "4", "5"}
+SAMPLE_BATCH_NO = "NVL-GC-001"
 
 
 class GcImportValidationError(ValueError):
     def __init__(self, errors: list[str]):
-        super().__init__("Tệp CSV không hợp lệ")
+        super().__init__("Tệp không hợp lệ")
         self.errors = errors
 
 
@@ -32,6 +34,7 @@ class ParsedGcRow:
     analyte: str
     value: float
     tested_at: datetime | None
+    case: str | None = None
 
 
 @dataclass(frozen=True)
@@ -64,7 +67,7 @@ def import_gc_csv(
             row_count=existing.row_count,
         )
 
-    rows = _parse_and_validate(db, content)
+    rows = _parse_and_validate(db, content, filename)
     tests: list[tuple[LabTest, ParsedGcRow]] = []
     for row in rows:
         if row.analyte == "C14":
@@ -122,13 +125,23 @@ def import_gc_csv(
     )
 
 
-def _parse_and_validate(db: Session, content: bytes) -> list[ParsedGcRow]:
+def case_from_gc_data(gc_data: str | None) -> str | None:
+    if not gc_data:
+        return None
     try:
-        text = content.decode("utf-8-sig")
-    except UnicodeDecodeError as exc:
-        raise GcImportValidationError(
-            ["Tệp phải sử dụng mã hóa UTF-8."]
-        ) from exc
+        payload = json.loads(gc_data)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(payload, dict):
+        return None
+    case = payload.get("case")
+    if case is None or case == "":
+        return None
+    return str(case)
+
+
+def _parse_and_validate(db: Session, content: bytes, filename: str = "") -> list[ParsedGcRow]:
+    text = _content_to_text(content, filename)
 
     reader = csv.DictReader(io.StringIO(text, newline=""))
     headers = reader.fieldnames
@@ -168,6 +181,8 @@ def _parse_and_validate(db: Session, content: bytes) -> list[ParsedGcRow]:
         for _, item in raw_rows
         if (item.get("batch_no") or "").strip()
     }
+    if SAMPLE_BATCH_NO in batch_numbers:
+        _ensure_sample_batch(db)
     batches = (
         db.query(StockBatch).filter(StockBatch.batch_no.in_(batch_numbers)).all()
         if batch_numbers
@@ -184,6 +199,13 @@ def _parse_and_validate(db: Session, content: bytes) -> list[ParsedGcRow]:
         unit = (item.get("unit") or "").strip()
         value_text = (item.get("value") or "").strip()
         tested_at_text = (item.get("tested_at") or "").strip()
+        case_text = (item.get("case") or "").strip()
+        case = None
+        if case_text:
+            if case_text not in ALLOWED_CASES:
+                row_errors.append("case chỉ nhận 1, 2, 3, 4 hoặc 5")
+            else:
+                case = case_text
 
         batch = batches_by_no.get(batch_no)
         if not batch_no:
@@ -222,6 +244,7 @@ def _parse_and_validate(db: Session, content: bytes) -> list[ParsedGcRow]:
                     analyte=analyte,
                     value=value,
                     tested_at=tested_at,
+                    case=case,
                 )
             )
 
@@ -231,12 +254,82 @@ def _parse_and_validate(db: Session, content: bytes) -> list[ParsedGcRow]:
 
 
 def _gc_data(row: ParsedGcRow) -> str:
-    return json.dumps(
-        {
-            "source": "gc_csv",
-            "line": row.line,
-            "analyte": row.analyte,
-            "unit": "%",
-        },
-        ensure_ascii=False,
+    payload: dict[str, object] = {
+        "source": "gc_import",
+        "line": row.line,
+        "analyte": row.analyte,
+        "unit": "%",
+    }
+    if row.case:
+        payload["case"] = row.case
+    return json.dumps(payload, ensure_ascii=False)
+
+
+def _content_to_text(content: bytes, filename: str) -> str:
+    if filename.lower().endswith(".xlsx"):
+        return _xlsx_to_csv(content)
+    try:
+        return content.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise GcImportValidationError(["Tệp phải sử dụng mã hóa UTF-8."]) from exc
+
+
+def _xlsx_to_csv(content: bytes) -> str:
+    try:
+        from openpyxl import load_workbook
+    except ImportError as exc:
+        raise GcImportValidationError(
+            ["Máy chủ chưa cài openpyxl nên chưa đọc được tệp Excel."]
+        ) from exc
+    try:
+        workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+    except Exception as exc:
+        raise GcImportValidationError(["Không đọc được tệp Excel."]) from exc
+    try:
+        if not workbook.sheetnames:
+            raise GcImportValidationError(["Tệp Excel không có sheet dữ liệu."])
+        sheet = workbook["DuLieu"] if "DuLieu" in workbook.sheetnames else workbook[workbook.sheetnames[0]]
+        buffer = io.StringIO()
+        writer = csv.writer(buffer)
+        for row in sheet.iter_rows(values_only=True):
+            if row is None or all(cell is None or str(cell).strip() == "" for cell in row):
+                continue
+            writer.writerow([_cell_to_text(cell) for cell in row])
+        return buffer.getvalue()
+    finally:
+        workbook.close()
+
+
+def _cell_to_text(cell: object) -> str:
+    if cell is None:
+        return ""
+    if isinstance(cell, datetime):
+        return cell.replace(tzinfo=None).isoformat(timespec="seconds")
+    if isinstance(cell, float):
+        if not math.isfinite(cell):
+            return str(cell)
+        if cell.is_integer():
+            return str(int(cell))
+        return f"{cell:.6f}".rstrip("0").rstrip(".")
+    if isinstance(cell, int):
+        return str(cell)
+    return str(cell).strip()
+
+
+def _ensure_sample_batch(db: Session) -> None:
+    if db.query(StockBatch).filter(StockBatch.batch_no == SAMPLE_BATCH_NO).first():
+        return
+    material = db.query(Material).filter(Material.code == "NVL-QUE").first()
+    warehouse = db.query(Warehouse).filter(Warehouse.code == "KHO-NVL").first()
+    if material is None or warehouse is None:
+        return
+    db.add(
+        StockBatch(
+            batch_no=SAMPLE_BATCH_NO,
+            material_id=material.id,
+            warehouse_id=warehouse.id,
+            quantity=0,
+            receipt_note="Lô mẫu giám sát SPC — không phát sinh tồn kho",
+        )
     )
+    db.flush()

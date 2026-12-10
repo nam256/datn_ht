@@ -590,6 +590,7 @@ class SpcPointOut(BaseModel):
     tested_at: datetime
     batch_no: str
     out_of_control: bool
+    case: str | None = None
 
 
 class SpcResultOut(BaseModel):

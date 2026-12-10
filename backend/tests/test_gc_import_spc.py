@@ -119,3 +119,82 @@ def test_spc_requires_ten_points():
 
     assert result.status == "insufficient_data"
     assert len(result.points) == 9
+
+
+def test_sample_workbook_imports_and_spc_changes_by_case(client_and_session):
+    client, session_factory = client_and_session
+    sample = (
+        Path(__file__).resolve().parents[2]
+        / "frontend"
+        / "public"
+        / "samples"
+        / "gc-giam-sat-mau.xlsx"
+    )
+    content = sample.read_bytes()
+    lab_headers = _headers(client, "lab", "lab123")
+
+    created = client.post(
+        "/api/v1/lab/gc-import",
+        headers=lab_headers,
+        files={
+            "file": (
+                "gc-giam-sat-mau.xlsx",
+                content,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+    again = client.post(
+        "/api/v1/lab/gc-import",
+        headers=lab_headers,
+        files={
+            "file": (
+                "gc-giam-sat-mau.xlsx",
+                content,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+    c14 = client.get("/api/v1/lab/spc?analyte=C14&limit=200", headers=lab_headers)
+    t_ca = client.get("/api/v1/lab/spc?analyte=tCA&limit=200", headers=lab_headers)
+
+    assert created.status_code == 200, created.text
+    assert created.json()["imported"] == 120
+    assert again.status_code == 200
+    assert again.json()["duplicate"] is True
+    assert c14.status_code == 200
+    assert t_ca.status_code == 200
+
+    def grouped(payload: dict) -> dict[str, list[float]]:
+        buckets: dict[str, list[float]] = {}
+        for point in payload["points"]:
+            buckets.setdefault(point["case"], []).append(point["value"])
+        return buckets
+
+    c14_cases = grouped(c14.json())
+    t_ca_cases = grouped(t_ca.json())
+    assert set(c14_cases) == {"1", "2", "3", "4", "5"}
+    assert set(t_ca_cases) == {"1", "2", "3", "4", "5"}
+    assert all(len(values) == 12 for values in c14_cases.values())
+
+    overall = calculate_spc([point["value"] for point in c14.json()["points"]])
+    stable = calculate_spc(c14_cases["1"])
+    near = calculate_spc(c14_cases["3"])
+    above = calculate_spc(c14_cases["4"])
+    below = calculate_spc(c14_cases["5"])
+
+    assert overall.status == "ok"
+    assert any(point.out_of_control for point in overall.points)
+    assert all(not point.out_of_control for point in stable.points)
+    assert all(not point.out_of_control for point in near.points)
+    assert above.points[-1].out_of_control is True
+    assert above.points[-1].value > above.ucl
+    assert below.points[-1].out_of_control is True
+    assert below.points[-1].value < below.lcl
+    assert calculate_spc(t_ca_cases["4"]).points[-1].value > calculate_spc(t_ca_cases["4"]).ucl
+    assert calculate_spc(t_ca_cases["5"]).points[-1].value < calculate_spc(t_ca_cases["5"]).lcl
+
+    with session_factory() as db:
+        batch = db.query(StockBatch).filter(StockBatch.batch_no == "NVL-GC-001").one()
+        assert float(batch.quantity) == 0
+        assert db.query(LabTest).count() == 120
