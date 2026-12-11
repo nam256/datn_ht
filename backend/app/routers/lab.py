@@ -110,9 +110,7 @@ def get_spc(
     analyte: str = Query(...),
     limit: int = Query(100),
     db: Session = Depends(get_db),
-    _: User = Depends(
-        require_roles(UserRole.lab, UserRole.attp, UserRole.ql_nm, UserRole.admin)
-    ),
+    _: User = Depends(get_current_user),
 ):
     if analyte not in {"C14", "tCA"}:
         raise HTTPException(status_code=422, detail="analyte chỉ nhận C14 hoặc tCA.")
