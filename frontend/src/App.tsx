@@ -155,7 +155,7 @@ export default function App() {
           <Route path="/quality" element={<QualityRelease user={user} />} />
           <Route path="/capa" element={<Capa user={user} />} />
           <Route path="/trace" element={<Trace user={user} />} />
-          <Route path="/purchase" element={<PurchaseRequests />} />
+          <Route path="/purchase" element={<PurchaseRequests user={user} />} />
           <Route path="/audit" element={<Audit user={user} />} />
           <Route path="/haccp" element={<Haccp />} />
           <Route path="/reports" element={<Reports />} />

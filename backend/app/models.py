@@ -51,6 +51,7 @@ class PurchaseRequestStatus(str, enum.Enum):
     approved = "approved"
     ordered = "ordered"
     cancelled = "cancelled"
+    received = "received"
 
 
 class QualityStatus(str, enum.Enum):
@@ -217,6 +218,7 @@ class PurchaseRequest(Base):
     status: Mapped[PurchaseRequestStatus] = mapped_column(
         Enum(PurchaseRequestStatus), default=PurchaseRequestStatus.pending
     )
+    batch_id: Mapped[int | None] = mapped_column(ForeignKey("stock_batches.id"), nullable=True)
     created_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
@@ -234,6 +236,7 @@ class StockBatch(Base):
     quantity: Mapped[float] = mapped_column(Numeric(12, 3), default=0)
     ccp1_c14: Mapped[float | None] = mapped_column(Numeric(10, 4), nullable=True)
     ccp1_status: Mapped[CCPStatus] = mapped_column(Enum(CCPStatus), default=CCPStatus.pending)
+    ccp1_waived: Mapped[bool] = mapped_column(Boolean, default=False)
     quality_status: Mapped[QualityStatus] = mapped_column(
         Enum(QualityStatus, native_enum=False),
         default=QualityStatus.quarantine,
@@ -364,6 +367,7 @@ class CorrectiveAction(Base):
         Enum(Disposition, native_enum=False), nullable=True
     )
     verification_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    result_ref: Mapped[str | None] = mapped_column(String(80), nullable=True)
     status: Mapped[CapaStatus] = mapped_column(String(30), default=CapaStatus.open)
     created_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     verified_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)

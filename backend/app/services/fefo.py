@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import date
 
-from sqlalchemy import case, func
+from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -59,7 +59,7 @@ def suggest_fefo(
         StockBatch.material_id == material_id,
         StockBatch.warehouse_id == warehouse_id,
         StockBatch.quality_status == QualityStatus.released,
-        StockBatch.ccp1_status == CCPStatus.pass_,
+        or_(StockBatch.ccp1_status == CCPStatus.pass_, StockBatch.ccp1_waived.is_(True)),
         StockBatch.quantity > 0,
         (StockBatch.expiry_date.is_(None)) | (StockBatch.expiry_date >= date.today()),
     )

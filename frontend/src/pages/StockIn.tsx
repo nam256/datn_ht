@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { createReceipt, getMaterials } from "../api";
+import { useSearchParams } from "react-router-dom";
+import { createReceipt, getMaterials, getPurchaseRequests } from "../api";
 import ProductThumb from "../components/ProductThumb";
 import { LOAI_VAT_TU, nhan } from "../labels";
 import { shortRef } from "../shortRef";
@@ -44,6 +45,9 @@ export default function StockIn() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [tipsOpen, setTipsOpen] = useState(true);
+  const [searchParams] = useSearchParams();
+  const purchaseId = searchParams.get("phieu") ?? "";
+  const [purchaseLabel, setPurchaseLabel] = useState("");
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 720px)");
@@ -66,8 +70,26 @@ export default function StockIn() {
           .filter((item) => item.type === "NVL")
           .sort((a, b) => a.code.localeCompare(b.code));
         setMaterials(sorted);
-        const preferred = sorted[0];
-        if (preferred) setMaterialId(String(preferred.id));
+        if (purchaseId) {
+          const requests = (await getPurchaseRequests()) as {
+            id: number;
+            status: string;
+            material_code: string;
+            requested_qty: number;
+          }[];
+          const ticket = requests.find((item) => String(item.id) === purchaseId && item.status === "approved");
+          if (!ticket) {
+            setErr("Phiếu mua chưa duyệt hoặc không còn để nhập.");
+          } else {
+            const match = sorted.find((item) => item.code === ticket.material_code);
+            if (match) setMaterialId(String(match.id));
+            setQuantity(String(ticket.requested_qty));
+            setPurchaseLabel(`${ticket.material_code} · ${ticket.requested_qty} kg`);
+          }
+        } else {
+          const preferred = sorted[0];
+          if (preferred) setMaterialId(String(preferred.id));
+        }
       } catch (error) {
         if (!active) return;
         setErr(error instanceof Error ? error.message : "Không thể tải danh sách vật tư.");
@@ -80,7 +102,7 @@ export default function StockIn() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [purchaseId]);
 
   const selected = useMemo(
     () => materials.find((item) => String(item.id) === materialId) ?? null,
@@ -119,6 +141,7 @@ export default function StockIn() {
         mfg_date: mfgDate || null,
         expiry_date: expiryDate,
         notes: notes.trim() || null,
+        purchase_request_id: purchaseId ? Number(purchaseId) : null,
       });
       setMsg(
         `Đã tạo phiếu nhập. Lô ${shortRef(batch.batch_no)} (${batch.material_code || selected?.code || "vật tư"}) đang cách ly — hạn dùng ${formatVnDate(expiryDate)}.`,
@@ -244,6 +267,7 @@ export default function StockIn() {
             <p className="loading-state">Chưa có vật tư để nhập kho.</p>
           ) : (
             <form className="form" onSubmit={submit}>
+              {purchaseLabel && <p>Nhập theo phiếu đã duyệt: {purchaseLabel}. Số kg lấy từ phiếu.</p>}
               <div className="form-grid stock-in-form__grid">
                 <label className="full">
                   Vật tư cần nhập
@@ -251,6 +275,7 @@ export default function StockIn() {
                     value={materialId}
                     onChange={(event) => setMaterialId(event.target.value)}
                     required
+                    disabled={Boolean(purchaseId)}
                   >
                     <option value="">— Chọn vật tư —</option>
                     {materials.map((material) => (
@@ -269,6 +294,7 @@ export default function StockIn() {
                     onChange={(event) => setQuantity(event.target.value)}
                     type="number"
                     inputMode="decimal"
+                    readOnly={Boolean(purchaseId)}
                     step="0.1"
                     min="0.1"
                     required

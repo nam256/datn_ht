@@ -1,10 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createPurchaseRequest, getInventory, getMaterials, getPurchaseRequests } from "../api";
+import { Link } from "react-router-dom";
+import {
+  approvePurchaseRequest,
+  cancelPurchaseRequest,
+  createPurchaseRequest,
+  getInventory,
+  getMaterials,
+  getPurchaseRequests,
+  type User,
+} from "../api";
 import AlertBanner from "../components/ui/AlertBanner";
 import EmptyState from "../components/ui/EmptyState";
 import PageHeader from "../components/ui/PageHeader";
 import StatusBadge from "../components/ui/StatusBadge";
 import { TRANG_THAI_YCMH, nhan } from "../labels";
+import { shortRef } from "../shortRef";
 
 type PurchaseRow = {
   id: number;
@@ -13,7 +23,10 @@ type PurchaseRow = {
   requested_qty: number;
   reason?: string | null;
   status: string;
+  batch_no?: string | null;
 };
+
+type Props = { user: User };
 
 type LowStockItem = {
   material_id: number;
@@ -22,7 +35,7 @@ type LowStockItem = {
   low_stock: boolean;
 };
 
-export default function PurchaseRequests() {
+export default function PurchaseRequests({ user }: Props) {
   const [items, setItems] = useState<PurchaseRow[]>([]);
   const [inventory, setInventory] = useState<LowStockItem[]>([]);
   const [materials, setMaterials] = useState<{ id: number; code: string; name: string }[]>([]);
@@ -67,7 +80,7 @@ export default function PurchaseRequests() {
     [materials, materialId],
   );
   const openCount = useMemo(
-    () => items.filter((item) => item.status !== "fulfilled" && item.status !== "cancelled").length,
+    () => items.filter((item) => item.status === "pending" || item.status === "approved").length,
     [items],
   );
 
@@ -113,6 +126,26 @@ export default function PurchaseRequests() {
       setBusy(false);
     }
   }
+
+  async function decide(id: number, action: "approve" | "cancel") {
+    setMsg(null);
+    setErr(null);
+    setBusy(true);
+    try {
+      if (action === "approve") await approvePurchaseRequest(id);
+      else await cancelPurchaseRequest(id);
+      await reload();
+      setMsg(action === "approve" ? "Đã duyệt phiếu mua." : "Đã hủy phiếu mua.");
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : "Không thể cập nhật phiếu mua.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const canApprove = user.role === "admin" || user.role === "ql_nm";
+  const canCancel = canApprove || user.role === "thu_kho";
+  const canReceive = user.role === "admin" || user.role === "thu_kho";
 
   return (
     <div className="page-shell purchase-page">
@@ -271,6 +304,7 @@ export default function PurchaseRequests() {
                     <th>Số lượng</th>
                     <th>Lý do</th>
                     <th>Trạng thái</th>
+                    <th>Việc tiếp</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -286,6 +320,22 @@ export default function PurchaseRequests() {
                       <td>{row.reason || "—"}</td>
                       <td>
                         <StatusBadge status={row.status} label={nhan(TRANG_THAI_YCMH, row.status)} />
+                        {row.batch_no && <div>Lô {shortRef(row.batch_no)}</div>}
+                      </td>
+                      <td>
+                        {row.status === "pending" && canApprove && (
+                          <button type="button" disabled={busy} onClick={() => void decide(row.id, "approve")}>
+                            Duyệt
+                          </button>
+                        )}
+                        {(row.status === "pending" || row.status === "approved") && canCancel && (
+                          <button type="button" className="secondary" disabled={busy} onClick={() => void decide(row.id, "cancel")}>
+                            Hủy
+                          </button>
+                        )}
+                        {row.status === "approved" && canReceive && (
+                          <Link to={`/stock-in?phieu=${row.id}`}>Nhập kho theo phiếu</Link>
+                        )}
                       </td>
                     </tr>
                   ))}

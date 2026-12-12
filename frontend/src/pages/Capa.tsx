@@ -155,9 +155,14 @@ export default function Capa({ user }: Props) {
   const canInvestigate = ["lab", "ky_thuat", "admin"].includes(user.role);
   const canVerify = ["attp", "admin"].includes(user.role);
   const target = selected ? nextStatus(selected.status) : null;
+  const useAsIsAction = target === "action_pending" && disposition === "use_as_is";
+  const needsCause = target === "investigating" && !rootCause.trim();
   const canTransition =
     Boolean(target) &&
-    (selected?.status === "open" || selected?.status === "investigating" ? canInvestigate : canVerify);
+    !needsCause &&
+    (selected?.status === "open" || (selected?.status === "investigating" && !useAsIsAction)
+      ? canInvestigate
+      : canVerify);
 
   async function submitTransition() {
     if (!selected || !target) return;
@@ -165,7 +170,7 @@ export default function Capa({ user }: Props) {
     setSuccess(null);
     setBusy(true);
     try {
-      await transitionCorrectiveAction(selected.id, {
+      const updated = await transitionCorrectiveAction(selected.id, {
         to_status: target,
         root_cause: rootCause,
         action_taken: actionTaken,
@@ -173,7 +178,7 @@ export default function Capa({ user }: Props) {
         disposition,
         verification_note: verificationNote,
       });
-      setSuccess(`Đã cập nhật hồ sơ khắc phục #${selected.id}.`);
+      setSuccess(updated.result_ref ? `Đã xử lý: ${updated.result_ref}` : "Đã cập nhật hồ sơ khắc phục.");
       setSelected(null);
       await loadActions();
     } catch (error) {
@@ -213,6 +218,7 @@ export default function Capa({ user }: Props) {
       { key: "due", header: "Hạn xử lý", render: (item) => item.due_date ?? "Chưa đặt" },
       { key: "root", header: "Nguyên nhân gốc", render: (item) => item.root_cause ?? "—" },
       { key: "action", header: "Hành động", render: (item) => item.action_taken ?? "—" },
+      { key: "result", header: "Đã xử lý", render: (item) => item.result_ref ?? "—" },
       {
         key: "disposition",
         header: "Disposition",
@@ -306,6 +312,7 @@ export default function Capa({ user }: Props) {
               <h2>{selected.title ?? `Hồ sơ khắc phục #${selected.id}`}</h2>
               <p>
                 <StatusBadge status={selected.status} /> — {sourceLabel(selected)}
+                {selected.result_ref ? ` — ${selected.result_ref}` : ""}
               </p>
             </div>
           </header>

@@ -114,6 +114,7 @@ export type CorrectiveAction = {
   due_date: string | null;
   disposition: CapaDisposition | null;
   verification_note: string | null;
+  result_ref: string | null;
   status: CapaStatus;
   verified_by_id: number | null;
   verified_at: string | null;
@@ -276,7 +277,30 @@ export async function getInventory(): Promise<any[]> {
   return request("/stock/inventory");
 }
 
-export async function getDashboard(): Promise<Record<string, number>> {
+export type DashboardWatchItem = {
+  point: string;
+  ref: string;
+  subject: string;
+  status: string;
+  note: string;
+};
+
+export type DashboardSummary = {
+  material_count: number;
+  batch_count: number;
+  total_stock_kg: number;
+  low_stock_items: number;
+  ccp_pending: number;
+  ccp_fail: number;
+  orders_running: number;
+  orders_done: number;
+  ccp2_fail: number;
+  ccp2_pending: number;
+  overdue_capa_count: number;
+  watch: DashboardWatchItem[];
+};
+
+export async function getDashboard(): Promise<DashboardSummary> {
   return request("/dashboard/summary");
 }
 
@@ -640,6 +664,14 @@ export async function createPurchaseRequest(data: Record<string, unknown>) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
+}
+
+export async function approvePurchaseRequest(id: number) {
+  return request(`/stock/purchase-requests/${id}/approve`, { method: "POST" });
+}
+
+export async function cancelPurchaseRequest(id: number) {
+  return request(`/stock/purchase-requests/${id}/cancel`, { method: "POST" });
 }
 
 export type AuditLogPage = {

@@ -106,6 +106,7 @@ class StockReceiptCreate(BaseModel):
     mfg_date: date | None = None
     expiry_date: date | None = None
     notes: str | None = None
+    purchase_request_id: int | None = None
 
 
 class StockIssueCreate(BaseModel):
@@ -215,6 +216,14 @@ class InventoryItem(BaseModel):
     image_url: str | None = None
 
 
+class DashboardWatchItem(BaseModel):
+    point: str
+    ref: str
+    subject: str
+    status: str
+    note: str
+
+
 class DashboardSummary(BaseModel):
     material_count: int
     batch_count: int
@@ -225,7 +234,9 @@ class DashboardSummary(BaseModel):
     orders_running: int = 0
     orders_done: int = 0
     ccp2_fail: int = 0
+    ccp2_pending: int = 0
     overdue_capa_count: int = 0
+    watch: list[DashboardWatchItem] = []
 
 
 class StockMixSlice(BaseModel):
@@ -274,6 +285,8 @@ class PurchaseRequestOut(BaseModel):
     requested_qty: float
     reason: str | None
     status: PurchaseRequestStatus
+    batch_id: int | None = None
+    batch_no: str | None = None
     created_at: str
 
     model_config = {"from_attributes": True}
@@ -533,6 +546,7 @@ class CorrectiveActionOut(BaseModel):
     due_date: date | None = None
     disposition: Disposition | None = None
     verification_note: str | None = None
+    result_ref: str | None = None
     status: CapaStatus
     verified_by_id: int | None = None
     verified_at: datetime | None = None

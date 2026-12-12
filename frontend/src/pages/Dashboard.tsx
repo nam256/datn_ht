@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
-import { getDashboard, getDashboardCharts, type DashboardCharts as Charts } from "../api";
+import {
+  getDashboard,
+  getDashboardCharts,
+  type DashboardCharts as Charts,
+  type DashboardSummary,
+  type DashboardWatchItem,
+} from "../api";
 import DashboardCharts from "../components/DashboardCharts";
 import AlertBanner from "../components/ui/AlertBanner";
+import DataTable, { type DataTableColumn } from "../components/ui/DataTable";
 import EmptyState from "../components/ui/EmptyState";
 import PageHeader from "../components/ui/PageHeader";
 import StatusBadge from "../components/ui/StatusBadge";
@@ -22,8 +29,44 @@ type DashGroup = {
   cards: DashCard[];
 };
 
+const watchColumns: DataTableColumn<DashboardWatchItem>[] = [
+  { key: "point", header: "Điểm", render: (row) => row.point },
+  { key: "ref", header: "Lô hoặc mẻ", render: (row) => <strong>{row.ref}</strong> },
+  { key: "subject", header: "Đối tượng", render: (row) => row.subject },
+  {
+    key: "status",
+    header: "Tình trạng",
+    render: (row) => (
+      <StatusBadge status={row.status} label={row.status === "fail" ? "Không đạt" : "Chưa đủ"} />
+    ),
+  },
+  { key: "note", header: "Ghi chú", render: (row) => row.note },
+];
+
+function WatchTable({ rows }: { rows: DashboardWatchItem[] }) {
+  return (
+    <section className="card dash-watch" aria-labelledby="dash-watch">
+      <header className="dash-group__head">
+        <span className="dash-group__mark" aria-hidden="true" />
+        <h2 id="dash-watch">Điểm kiểm soát chưa xong</h2>
+      </header>
+      <p className="dash-watch__lead">
+        Lô dầu quế thiếu hoặc không đạt chỉ số C14, và mẻ thiếu hoặc không đạt nhiệt độ đỉnh với hàm lượng.
+      </p>
+      {rows.length === 0 ? (
+        <EmptyState
+          title="Không có mục cần xem"
+          description="Mọi lô dầu quế đã có chỉ số C14 đạt, và mọi mẻ đã đủ điểm kiểm soát 2."
+        />
+      ) : (
+        <DataTable columns={watchColumns} rows={rows} rowKey={(row, index) => `${row.point}-${row.ref}-${index}`} />
+      )}
+    </section>
+  );
+}
+
 export default function Dashboard() {
-  const [data, setData] = useState<Record<string, number> | null>(null);
+  const [data, setData] = useState<DashboardSummary | null>(null);
   const [charts, setCharts] = useState<Charts | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -112,6 +155,12 @@ export default function Dashboard() {
               danger: true,
             },
             {
+              id: "ccp2-pending",
+              label: "Chưa đủ",
+              hint: "Điểm kiểm soát 2 · chưng cất",
+              value: data.ccp2_pending ?? 0,
+            },
+            {
               id: "ccp2-fail",
               label: "Không đạt",
               hint: "Điểm kiểm soát 2 · chưng cất",
@@ -179,6 +228,7 @@ export default function Dashboard() {
         />
       )}
       {data && charts && <DashboardCharts charts={charts} />}
+      {data && <WatchTable rows={data.watch ?? []} />}
       {data && (
         <div className="dash-groups">
           {groups.map((group) => (

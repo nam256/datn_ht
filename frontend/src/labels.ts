@@ -33,6 +33,7 @@ export const TRANG_THAI_YCMH: Record<string, string> = {
   pending: "Chờ xử lý",
   approved: "Đã duyệt",
   ordered: "Đã đặt hàng",
+  received: "Đã nhập kho",
   cancelled: "Đã hủy",
 };
 

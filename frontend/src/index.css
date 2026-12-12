@@ -2916,6 +2916,15 @@ body:has(.trace-page--scan) .assistant-widget {
 .dash-line__out { stroke: #1d4ed8; }
 .dash-line__in-dot { fill: #0f766e; }
 .dash-line__out-dot { fill: #1d4ed8; }
+.dash-watch {
+  margin-bottom: var(--space-5);
+  padding: var(--space-4);
+}
+.dash-watch__lead {
+  margin: 0 0 var(--space-3);
+  color: var(--color-muted);
+}
+.dash-watch .dash-group__mark { background: #0369a1; }
 .dash-groups {
   display: flex;
   flex-direction: column;

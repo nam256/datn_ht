@@ -118,7 +118,7 @@ def _issue_for_production(
         raise HTTPException(status_code=400, detail=f"Lô {batch.batch_no} không đủ tồn")
     if batch.quality_status != QualityStatus.released:
         raise HTTPException(status_code=400, detail=f"Lô {batch.batch_no} chưa được ATTP giải phóng")
-    if batch.ccp1_status != CCPStatus.pass_:
+    if batch.ccp1_status != CCPStatus.pass_ and not batch.ccp1_waived:
         raise HTTPException(status_code=400, detail=f"Lô {batch.batch_no} chưa đạt CCP1")
     if batch.expiry_date and batch.expiry_date < date.today():
         raise HTTPException(status_code=400, detail=f"Lô {batch.batch_no} đã hết hạn")

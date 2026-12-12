@@ -174,6 +174,7 @@ def _action_out(db: Session, item: CorrectiveAction) -> CorrectiveActionOut:
         due_date=item.due_date,
         disposition=item.disposition,
         verification_note=item.verification_note,
+        result_ref=item.result_ref,
         status=item.status,
         verified_by_id=item.verified_by_id,
         verified_at=item.verified_at,
