@@ -90,6 +90,27 @@ Sau đó tab SPC đọc các kết quả đã lưu, tính:
 
 Sheet import là `DuLieu`. Sheet `HuongDan` chỉ để đọc, không được ghi vào cơ sở dữ liệu.
 
+## BTP-THO là gì, và vì sao danh mục vẫn có nó
+
+`BTP-THO` không nằm trong file import GC. Import GC không tạo bán thành phẩm và không nhập kho mặt hàng này. Sau khi reset, danh mục vẫn có ba mã vì seed luôn tạo dữ liệu nền, mỗi mã tồn 0 kg:
+
+| Mã | Loại | Vai trò trên dây chuyền |
+|---|---|---|
+| `NVL-QUE` | Nguyên liệu | Tinh dầu quế mua về. Đây là đầu vào duy nhất của mẻ sản xuất thường. |
+| `TP-TCA` | Thành phẩm | t-Cinnamic Aldehyde sau khi mẻ hoàn thành và đủ điều kiện đóng phuy. |
+| `BTP-THO` | Bán thành phẩm | Thành phẩm thô, hàng chưa phối trộn, dùng khi mẻ phải chưng cất lại. |
+
+Nhà máy chỉ mua tinh dầu quế rồi chưng cất ra t-CA. Không có nguyên liệu thứ hai. `BTP-THO` không phải hàng mua thêm. Nó là tên của hàng nằm giữa chừng, khi mẻ chưng cất từ chính dầu quế chưa ra được thành phẩm đóng phuy.
+
+Theo chương trình thẩm tra của nhà máy, sau chưng cất có hai nhánh:
+
+1. **Mẻ thường.** Nhiệt độ đỉnh cột nằm trong 107–110 °C và hàm lượng t-CA đủ. Hàng đi tiếp chiết rót, bơm nitơ, phối trộn, đóng phuy. Mã thành phẩm của nhánh này là `TP-TCA`.
+2. **Mẻ phải chưng cất lại.** Phần cất ra chưa đạt để đóng thành phẩm. Nhà máy giữ lại, gọi là bán thành phẩm, rồi đem chưng cất lần nữa. Khi hàm lượng t-CA lớn hơn 99%, hàng đó là thành phẩm thô: đã đạt hàm lượng nhưng chưa phối trộn và chưa đóng phuy thành phẩm. Mã `BTP-THO` là tên kho của hàng ở nhánh này.
+
+Tồn tối thiểu 20 kg trên `BTP-THO` chỉ là ngưỡng cảnh báo của danh mục. Reset không nhập một kg nào. Muốn có tồn thật thì phải có phiếu nhập hoặc một mẻ sản xuất chọn đúng mã này làm đầu ra. Phiếu nhập kho dành cho dầu quế mua về (`NVL-QUE`). Không dùng phiếu nhập để “tạo” bán thành phẩm thay cho bước chưng cất.
+
+Trên phần mềm, loại mẻ `redistill` là cờ cho nhánh chưng cất lại. Mẻ thường vẫn lấy `NVL-QUE` và ra `TP-TCA`. File GC mẫu không tham gia nhánh này: nó chỉ gắn số đo vào lô giả `NVL-GC-001` để vẽ biểu đồ.
+
 ## Tóm lại
 
-Import GC là cách đưa nhiều kết quả đo vào sổ kiểm nghiệm và lên biểu đồ SPC. File 5 trường hợp là dữ liệu dạy biểu đồ cho tinh dầu quế, gắn một lô tồn 0. Nó không kiểm hàng đang có sẵn trong kho và không sinh thành phẩm. Thành phẩm chỉ xuất hiện khi chạy mẻ sản xuất từ lô quế đã được giải phóng.
+Import GC là cách đưa nhiều kết quả đo vào sổ kiểm nghiệm và lên biểu đồ SPC. File 5 trường hợp là dữ liệu dạy biểu đồ cho tinh dầu quế, gắn một lô tồn 0. Nó không kiểm hàng đang có sẵn trong kho và không sinh thành phẩm. Thành phẩm chỉ xuất hiện khi chạy mẻ sản xuất từ lô quế đã được giải phóng. `BTP-THO` là mã kho của thành phẩm thô khi mẻ phải chưng cất lại, không phải nguyên liệu thứ hai và không phải dòng trong file GC.
