@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   downloadReleaseCertificate,
   getQualityBatchHistory,
+  signReleaseCertificate,
   getQualityBatches,
   transitionQualityBatch,
   type BatchStatusHistory,
@@ -179,6 +180,21 @@ export default function QualityRelease({ user }: Props) {
     await applyTransition(current.batch, current.toStatus, note);
   }
 
+  async function signCertificate(batch: QualityBatch) {
+    setError(null);
+    setSuccess(null);
+    setBusyId(batch.id);
+    try {
+      await signReleaseCertificate(batch.id);
+      setSuccess(`Đã ký chứng nhận lô ${batch.batch_no}. Bấm Tải chứng nhận để lưu file.`);
+      await loadBatches();
+    } catch (error) {
+      setError(errorMessage(error, "Không thể ký chứng nhận."));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function downloadCertificate(batch: QualityBatch) {
     setError(null);
     setBusyId(batch.id);
@@ -213,10 +229,13 @@ export default function QualityRelease({ user }: Props) {
             Tải chứng nhận
           </button>
         )}
-        {row.quality_status === "released" && !row.has_release_certificate && (
-          <span className="muted" title="Cần phê duyệt lại để có chữ ký Bộ phận an toàn thực phẩm">
-            Chưa có chứng nhận
-          </span>
+        {row.quality_status === "released" && !row.has_release_certificate && (user.role === "attp" || user.role === "admin") && (
+          <button type="button" disabled={busyId === row.id} onClick={() => void signCertificate(row)}>
+            Ký chứng nhận
+          </button>
+        )}
+        {row.quality_status === "released" && !row.has_release_certificate && user.role !== "attp" && user.role !== "admin" && (
+          <span className="muted">Chưa có chứng nhận</span>
         )}
       </ActionBar>
     );

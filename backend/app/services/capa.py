@@ -24,6 +24,7 @@ from app.models import (
 )
 from app.core.timezone import utc_now
 from app.services.audit import log_action, next_ref, short_ref
+from app.services.quality_release import sign_release_approval
 
 
 ALLOWED_TRANSITIONS = {
@@ -296,6 +297,7 @@ def _apply_use_as_is(db: Session, capa: CorrectiveAction, user: User) -> None:
         raise HTTPException(status_code=400, detail="Không có lô để chấp nhận sử dụng.")
     batch.ccp1_waived = True
     _force_quality(db, batch, QualityStatus.released, user, capa.verification_note.strip())
+    sign_release_approval(db, batch, user, capa.created_by_id)
     _remember(capa, batch.batch_no, f"Chấp nhận sử dụng lô {short_ref(batch.batch_no)}. Số đo giữ nguyên.")
 
 

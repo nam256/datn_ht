@@ -147,6 +147,28 @@ export default function PurchaseRequests({ user }: Props) {
   const canCancel = canApprove || user.role === "thu_kho";
   const canReceive = user.role === "admin" || user.role === "thu_kho";
 
+  function nextActions(row: PurchaseRow) {
+    const approve = row.status === "pending" && canApprove;
+    const cancel = (row.status === "pending" || row.status === "approved") && canCancel;
+    const receive = row.status === "approved" && canReceive;
+    if (!approve && !cancel && !receive) return <span className="purchase-next__idle">—</span>;
+    return (
+      <div className="purchase-next">
+        {approve && (
+          <button type="button" disabled={busy} onClick={() => void decide(row.id, "approve")}>
+            Duyệt
+          </button>
+        )}
+        {receive && <Link to={`/stock-in?phieu=${row.id}`}>Nhập kho theo phiếu</Link>}
+        {cancel && (
+          <button type="button" className="secondary" disabled={busy} onClick={() => void decide(row.id, "cancel")}>
+            Hủy
+          </button>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="page-shell purchase-page">
       <PageHeader
@@ -319,24 +341,12 @@ export default function PurchaseRequests({ user }: Props) {
                       <td>{Number(row.requested_qty).toLocaleString("vi-VN")} kg</td>
                       <td>{row.reason || "—"}</td>
                       <td>
-                        <StatusBadge status={row.status} label={nhan(TRANG_THAI_YCMH, row.status)} />
-                        {row.batch_no && <div>Lô {shortRef(row.batch_no)}</div>}
+                        <div className="purchase-status">
+                          <StatusBadge status={row.status} label={nhan(TRANG_THAI_YCMH, row.status)} />
+                          {row.batch_no && <span className="purchase-status__lot">Lô {shortRef(row.batch_no)}</span>}
+                        </div>
                       </td>
-                      <td>
-                        {row.status === "pending" && canApprove && (
-                          <button type="button" disabled={busy} onClick={() => void decide(row.id, "approve")}>
-                            Duyệt
-                          </button>
-                        )}
-                        {(row.status === "pending" || row.status === "approved") && canCancel && (
-                          <button type="button" className="secondary" disabled={busy} onClick={() => void decide(row.id, "cancel")}>
-                            Hủy
-                          </button>
-                        )}
-                        {row.status === "approved" && canReceive && (
-                          <Link to={`/stock-in?phieu=${row.id}`}>Nhập kho theo phiếu</Link>
-                        )}
-                      </td>
+                      <td>{nextActions(row)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -364,7 +374,14 @@ export default function PurchaseRequests({ user }: Props) {
                       <dt>Lý do</dt>
                       <dd>{row.reason || "—"}</dd>
                     </div>
+                    {row.batch_no && (
+                      <div>
+                        <dt>Lô</dt>
+                        <dd>{shortRef(row.batch_no)}</dd>
+                      </div>
+                    )}
                   </dl>
+                  {nextActions(row)}
                 </li>
               ))}
             </ul>

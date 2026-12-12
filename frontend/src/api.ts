@@ -386,6 +386,10 @@ export async function transitionCorrectiveAction(
   });
 }
 
+export async function signReleaseCertificate(batchId: number): Promise<QualityBatch> {
+  return request(`/quality/batches/${batchId}/sign-release`, { method: "POST" });
+}
+
 export async function downloadReleaseCertificate(batchId: number, batchNo: string) {
   return downloadAuthenticated(
     `/quality/batches/${batchId}/certificate.pdf`,

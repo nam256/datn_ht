@@ -168,3 +168,66 @@ Nguồn: mục 1 và 2 ở trên. Đã code. Test `backend/tests/test_purchase_c
 - Không cho nhập `BTP-THO` trên phiếu nhập.
 - Không đổi ngưỡng C14, nhiệt độ đỉnh, hàm lượng.
 - Không gộp thành phẩm và thành phẩm thô trong một lần hoàn thành.
+
+---
+
+## Làm thử trên màn hình
+
+Mở `http://localhost:5173`. Mỗi ca xong thì đăng xuất rồi đăng nhập tài khoản kế tiếp.
+
+| Vai | Tài khoản | Mật khẩu |
+| --- | --- | --- |
+| Thủ kho | `thu_kho` | `kho123` |
+| Quản lý nhà máy | `ql_nm` | `ql123` |
+| Phòng kiểm nghiệm | `lab` | `lab123` |
+| An toàn thực phẩm | `attp` | `attp123` |
+| Kỹ thuật | `ky_thuat` | `kt123` |
+
+### Ca 1 — Phiếu mua thành lô
+
+1. Đăng nhập `thu_kho`. Vào **Yêu cầu mua hàng**. Chọn tinh dầu quế, số lượng `100`, bấm **Tạo yêu cầu mua hàng**. Dòng mới ở trạng thái **Chờ xử lý**. Thủ kho không thấy nút Duyệt.
+2. Đăng xuất. Đăng nhập `ql_nm`. Cùng trang, bấm **Duyệt** trên dòng vừa tạo. Trạng thái thành **Đã duyệt**.
+3. Đăng xuất. Đăng nhập `thu_kho`. Dòng đã duyệt có chữ **Nhập kho theo phiếu**. Bấm vào. Trang nhập kho đã điền sẵn dầu quế và `100` kg, hai ô đó không sửa được.
+4. Điền hạn dùng, bấm lưu phiếu nhập. Kết quả: có số lô mới, chất lượng **Chờ xử lý**, chưa có chỉ số C14. Quay lại **Yêu cầu mua hàng**: phiếu là **Đã nhập kho** và hiện số lô. Không còn chữ nhập kho theo phiếu. Vào **Tồn kho**: dầu quế tăng `100` kg.
+
+### Ca 2 — Kiểm nghiệm lại
+
+1. Đăng nhập `lab`. Vào **Kiểm nghiệm**. Chọn lô dầu quế vừa nhập. Ô chỉ số C14 gõ `15`, để trống hàm lượng %. Bấm **Lưu**. Dòng kết quả **Không đạt**.
+2. Vào **Khắc phục sai lệch**. Mở hồ sơ vừa hiện. Ô nguyên nhân để trống thì nút **Bắt đầu điều tra** không bấm được.
+3. Gõ nguyên nhân, ví dụ `C14 cao`. Bấm **Bắt đầu điều tra**.
+4. Cách xử lý chọn **Kiểm nghiệm lại**. Bấm **Ghi nhận hành động**. Cột **Đã xử lý** hiện số lô.
+5. Vào **Phê duyệt chất lượng**. Lô đó là **Kiểm nghiệm lại**.
+6. Đăng nhập `thu_kho`. Vào **Xuất kho**. Lô này không xuất được.
+
+### Ca 3 — Loại bỏ
+
+Làm lại ca 2 với một lô dầu quế khác, chỉ số C14 gõ `12`. Ở bước cách xử lý chọn **Loại bỏ** rồi **Ghi nhận hành động**.
+
+Kết quả: **Phê duyệt chất lượng** ghi **Từ chối**. **Bảng tổng quan** không còn dòng điểm kiểm soát 1 của lô đó. Lô không xuất được.
+
+### Ca 4 — Chấp nhận sử dụng
+
+1. `lab` ghi C14 `15` cho một lô dầu quế nữa. Mở hồ sơ, ghi nguyên nhân, bấm **Bắt đầu điều tra**. Tài khoản lab không có cách **Chấp nhận sử dụng**.
+2. Đăng nhập `attp`. Mở cùng hồ sơ. Cách xử lý chọn **Chấp nhận sử dụng**. Ô xác minh gõ `Chấp nhận có kiểm soát`. Bấm **Ghi nhận hành động**.
+3. **Phê duyệt chất lượng**: lô **Đã giải phóng**. Cột điểm kiểm soát 1 vẫn **Không đạt**. Số 15 không bị sửa thành Đạt. Có nút **Tải chứng nhận** — bấm là ra file PDF, vì an toàn thực phẩm vừa ký khi chấp nhận sử dụng.
+4. `thu_kho` vào **Xuất kho** thì xuất được lô này.
+
+### Ca 5 — Chưng cất lại
+
+Cần một lô thành phẩm thô đã giải phóng. Chưa có thì làm trước:
+
+1. `ky_thuat` vào **Sản xuất**. Tạo mẻ thường, sản phẩm thành phẩm aldehyde. `ql_nm` duyệt mẻ (giữ chỗ dầu quế đã giải phóng).
+2. `ky_thuat` bắt đầu mẻ. Ghi vận hành: nhiệt độ đỉnh `120`, hàm lượng `90`. Hoàn thành bằng **Giữ thành phẩm thô**. Mẻ thành xong, ra một lô `BTP-…`.
+3. `attp` vào **Phê duyệt chất lượng**, giải phóng lô `BTP-…` đó.
+
+Rồi xử lý hồ sơ:
+
+1. `lab` hoặc `ky_thuat` mở hồ sơ của mẻ không đạt (hoặc hồ sơ C14 không đạt). Ghi nguyên nhân, **Bắt đầu điều tra**.
+2. Cách xử lý chọn **Tái xử lý**. Bấm **Ghi nhận hành động**. Cột **Đã xử lý** hiện số mẻ mới.
+3. Vào **Sản xuất**. Có một mẻ nháp loại chưng cất lại. Mẻ cũ vẫn **Hoàn thành**, không có trạng thái «đã tái xử lý».
+
+Nếu chưa có lô thành phẩm thô đã giải phóng, bấm **Ghi nhận hành động** sẽ báo chưa chưng cất lại được. Không tạo mẻ mới.
+
+### Ca 6 — Đóng hồ sơ khi chưa xử lý
+
+`lab` mở một hồ sơ mới, ghi nguyên nhân, chỉ bấm **Bắt đầu điều tra**, chưa chọn cách xử lý. `attp` vào hồ sơ đó: chưa có nút đóng. Hồ sơ vẫn mở.

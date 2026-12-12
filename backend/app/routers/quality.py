@@ -31,6 +31,7 @@ from app.services.gc_sample import SAMPLE_BATCH_NO
 from app.services.quality_release import (
     can_download_release_certificate,
     get_release_approval,
+    sign_missing_release,
     transition_batch,
 )
 
@@ -116,6 +117,30 @@ def batch_history(
         .order_by(BatchStatusHistory.changed_at.asc(), BatchStatusHistory.id.asc())
         .all()
     )
+
+
+@router.post("/batches/{batch_id}/sign-release", response_model=StockBatchOut)
+def sign_batch_release(
+    batch_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles(UserRole.attp)),
+):
+    batch = db.query(StockBatch).filter(StockBatch.id == batch_id).first()
+    if not batch:
+        raise HTTPException(status_code=404, detail="Không tìm thấy lô")
+    try:
+        sign_missing_release(db, batch, user)
+        db.commit()
+        db.refresh(batch)
+        return StockBatchOut.model_validate(batch).model_copy(
+            update={"has_release_certificate": can_download_release_certificate(db, batch)}
+        )
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="Không thể ký chứng nhận") from exc
 
 
 @router.get("/batches/{batch_id}/certificate.pdf")

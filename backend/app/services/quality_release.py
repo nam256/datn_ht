@@ -125,3 +125,46 @@ def can_download_release_certificate(db: Session, batch: StockBatch) -> bool:
         batch.quality_status == QualityStatus.released
         and get_release_approval(db, batch.id) is not None
     )
+
+
+def sign_missing_release(db: Session, batch: StockBatch, user: User) -> QualityApproval:
+    """Lô đã giải phóng từ chấp nhận sử dụng nhưng chưa có chữ ký thì ATTP ký bù."""
+    if user.role not in (UserRole.attp, UserRole.admin):
+        raise HTTPException(status_code=403, detail="Chỉ an toàn thực phẩm được ký chứng nhận")
+    if batch.quality_status != QualityStatus.released:
+        raise HTTPException(status_code=400, detail="Chỉ lô đã giải phóng mới có chứng nhận")
+    if get_release_approval(db, batch.id) is not None:
+        raise HTTPException(status_code=400, detail="Lô này đã có chứng nhận")
+    from app.models import CorrectiveAction, Disposition
+
+    capa = (
+        db.query(CorrectiveAction)
+        .filter(
+            CorrectiveAction.result_ref == batch.batch_no,
+            CorrectiveAction.disposition == Disposition.use_as_is,
+        )
+        .order_by(CorrectiveAction.id.desc())
+        .first()
+    )
+    approval = sign_release_approval(db, batch, user, capa.created_by_id if capa else user.id)
+    log_action(db, user, "QUALITY_SIGN", "stock_batch", batch.batch_no, "Ký chứng nhận giải phóng")
+    return approval
+
+
+def sign_release_approval(db: Session, batch: StockBatch, signer: User, submitted_by_id: int) -> QualityApproval:
+    """Ghi chữ ký giải phóng để lô đã released tải được chứng nhận PDF."""
+    approval = (
+        db.query(QualityApproval)
+        .filter(QualityApproval.batch_id == batch.id, QualityApproval.signed_at.is_(None))
+        .order_by(QualityApproval.id.desc())
+        .first()
+    )
+    if approval is None:
+        approval = QualityApproval(batch_id=batch.id, submitted_by_id=submitted_by_id)
+        db.add(approval)
+    from app.core.timezone import utc_now
+
+    approval.approved_by_id = signer.id
+    approval.decision = QualityStatus.released.value
+    approval.signed_at = utc_now().replace(tzinfo=None)
+    return approval

@@ -224,6 +224,15 @@ def test_use_as_is_releases_without_changing_the_number(client: TestClient):
     lot = next(item for item in quality if item["id"] == batch_id)
     assert lot["quality_status"] == "released"
     assert lot["ccp1_status"] == "fail"
+    assert lot["has_release_certificate"] is True
+    certificate = client.get(
+        f"/api/v1/quality/batches/{batch_id}/certificate.pdf",
+        headers=attp,
+    )
+    assert certificate.status_code == 200
+    assert certificate.content.startswith(b"%PDF")
+    again = client.post(f"/api/v1/quality/batches/{batch_id}/sign-release", headers=attp)
+    assert again.status_code == 400
     issued = client.post(
         "/api/v1/stock/issues",
         headers=warehouse,
