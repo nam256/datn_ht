@@ -13,6 +13,15 @@ def evaluate_ccp1(c14: float | None) -> str:
     return "fail"
 
 
+def evaluate_lab_tca(t_ca_percent: float | None) -> str:
+    """Hàm lượng trên phiếu kiểm nghiệm. Không xét nhiệt độ đỉnh."""
+    if t_ca_percent is None:
+        return "pending"
+    if t_ca_percent <= CCP2_TCA_MIN:
+        return "fail"
+    return "pass"
+
+
 def evaluate_ccp2(t_top: float | None, t_ca_percent: float | None) -> str:
     if t_top is None and t_ca_percent is None:
         return "pending"

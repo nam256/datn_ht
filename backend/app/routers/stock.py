@@ -28,6 +28,7 @@ from app.models import (
 )
 from app.schemas import (
     AlertFeed,
+    DashboardCharts,
     DashboardSummary,
     FefoAllocationOut,
     InventoryItem,
@@ -43,7 +44,8 @@ from app.schemas import (
 from app.services.alerts import build_alert_feed
 from app.services.audit import log_action, next_ref
 from app.services.fefo import active_reserved_subquery, suggest_fefo
-from app.services.inventory_report import summarize_inventory
+from app.services.gc_sample import SAMPLE_BATCH_NO
+from app.services.inventory_report import monthly_stock_flow, stock_status_mix, summarize_inventory
 
 router = APIRouter(prefix="/stock", tags=["stock"])
 suppliers_router = APIRouter(prefix="/suppliers", tags=["suppliers"])
@@ -84,7 +86,9 @@ def stock_receipt(
     if not warehouse:
         raise HTTPException(status_code=404, detail="Không tìm thấy kho")
 
-    batch_no = data.batch_no or next_ref("NVL", db, StockBatch, "batch_no")
+    kind = material.type.value if hasattr(material.type, "value") else str(material.type)
+    prefix = kind if kind in {"NVL", "BTP", "TP"} else "NVL"
+    batch_no = (data.batch_no or "").strip() or next_ref(prefix, db, StockBatch, "batch_no")
     if db.query(StockBatch).filter(StockBatch.batch_no == batch_no).first():
         raise HTTPException(status_code=400, detail="Mã lô đã tồn tại")
 
@@ -124,7 +128,7 @@ def stock_receipt(
     )
     db.commit()
     db.refresh(batch)
-    return batch
+    return StockBatchOut.model_validate(batch).model_copy(update={"material_code": material.code})
 
 
 @router.post("/issues", response_model=StockMovementOut, status_code=201)
@@ -292,11 +296,18 @@ def inventory(db: Session = Depends(get_db), _: User = Depends(get_current_user)
 def list_batches(
     fifo: bool = Query(False, description="FIFO: lô cũ trước"),
     material_id: int | None = None,
+    include_zero: bool = Query(False, description="Kèm lô tồn 0, dùng khi kiểm nghiệm"),
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
     reserved = active_reserved_subquery()
-    q = db.query(StockBatch, reserved.label("reserved_qty")).filter(StockBatch.quantity > 0)
+    q = (
+        db.query(StockBatch, reserved.label("reserved_qty"), Material.code, Material.name)
+        .outerjoin(Material, Material.id == StockBatch.material_id)
+        .filter(StockBatch.batch_no != SAMPLE_BATCH_NO)
+    )
+    if not include_zero:
+        q = q.filter(StockBatch.quantity > 0)
     if material_id:
         q = q.filter(StockBatch.material_id == material_id)
     q = q.order_by(StockBatch.created_at.asc() if fifo else StockBatch.created_at.desc())
@@ -314,8 +325,10 @@ def list_batches(
             source_order_id=batch.source_order_id,
             reserved_qty=float(reserved_qty or 0),
             available_qty=max(float(batch.quantity) - float(reserved_qty or 0), 0),
+            material_code=material_code or "",
+            material_name=material_name or "",
         )
-        for batch, reserved_qty in q.limit(100).all()
+        for batch, reserved_qty, material_code, material_name in q.limit(200).all()
     ]
 
 
@@ -369,6 +382,11 @@ def dashboard_summary(db: Session = Depends(get_db), _: User = Depends(get_curre
         ccp2_fail=ccp2_fail,
         overdue_capa_count=overdue_capa_count,
     )
+
+
+@dashboard_router.get("/charts", response_model=DashboardCharts)
+def dashboard_charts(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    return DashboardCharts(stock_mix=stock_status_mix(db), months=monthly_stock_flow(db))
 
 
 @dashboard_router.get("/alerts", response_model=AlertFeed)

@@ -1,0 +1,147 @@
+- tôi chỉ thấy nvl của qué mới sản xuất ra thành phẩm tp vậy btp tho nhập để chi tôi thấy nó tác dụng gì đâu
+
+Trả lời
+- Đúng: mẻ sản xuất chỉ lấy tinh dầu quế (NVL-QUE) đã giải phóng, rồi ra thành phẩm t-Cinnamic Aldehyde (TP-TCA).
+- BTP-THO không phải nguyên liệu mua về để nấu thành phẩm. Đó là mã kho của phần cất ra chưa đủ đóng thành phẩm, giữ lại để chưng cất lần nữa.
+- Phiếu nhập kho dùng cho dầu quế. Nhập BTP-THO chỉ tăng tồn của mã đó, mẻ không giữ chỗ và không xuất lô này.
+- Thành phẩm thô phải ra từ bước chưng cất, không tạo bằng phiếu nhập thay cho mẻ.
+
+1. vấn đề là nvl quế chưng cất chưa đủ ra thành phẩm tca thì nó sẽ tạo ra btp tho vậy mỗi lần sản xuất đều sinh ra btp thô vậy có thể phải nhập kho nhưng cũng nó tự sinh trong sản xuất nữa mà
+Trả lời
+- Không phải mẻ nào cũng sinh BTP-THO. Mẻ đạt thì sản lượng thực tế vào lô TP-TCA. Phần chênh giữa kế hoạch và thực tế chỉ là hao, không nhập kho thành bán thành phẩm.
+- Khi cất ra chưa đủ để đóng thành phẩm, phần đó mới là BTP-THO và phải tự vào kho từ mẻ, không gõ phiếu nhập.
+- Phần mềm chưa làm bước này. Bấm Hoàn thành luôn tạo một lô thành phẩm TP, không tạo lô BTP-THO. Nhập tay BTP-THO không thay cho việc mẻ tự sinh lô đó.
+
+2. vậy muốn dùng btp thô chưng cất lại để có tca có chức năng này đâu
+Trả lời
+- Đúng, màn Sản xuất chưa có chức năng này.
+- Trong dữ liệu có loại mẻ chưng cất lại, nhưng giao diện không cho chọn. Khi duyệt mẻ, hệ thống luôn giữ chỗ dầu quế (NVL-QUE), không lấy lô BTP-THO.
+- Muốn có TCA từ thành phẩm thô thì cần một mẻ riêng: đầu vào là lô BTP-THO đã giải phóng, đầu ra là lô TP-TCA. Chức năng đó chưa gắn vào màn hình.
+
+
+Công thức dưới đây thay mẫu 100 kg vỏ quế ra 1,5 kg tinh dầu. Oxeyns không nấu từ vỏ. Đầu vào mẻ thường đã là tinh dầu quế. Một lần hoàn thành chỉ tự sinh một lô, không sinh đồng thời thành phẩm và thành phẩm thô.
+
+## 1. Hai chu kỳ
+
+Chu kỳ A — mẻ thường
+- Đầu vào M_vao = kg dầu quế NVL-QUE đã giải phóng, điểm kiểm soát 1 đạt, còn hạn. Hệ thống giữ chỗ theo hạn dùng sớm nhất, rồi xuất kho khi bắt đầu mẻ.
+- Đầu ra chỉ một mã: TP-TCA hoặc BTP-THO.
+- Không đụng lô BTP-THO.
+
+Chu kỳ B — mẻ chưng cất lại
+- Đầu vào M_vao = kg thành phẩm thô BTP-THO đã giải phóng. Không giữ chỗ và không xuất NVL-QUE.
+- Sản phẩm đích vẫn là TP-TCA.
+- Nếu lần này vẫn chưa đủ đóng thành phẩm thì tự sinh một lô BTP-THO mới, không cộng dồn vào lô thô đã xuất.
+
+Phiếu nhập kho chỉ dùng cho NVL-QUE. TP-TCA và BTP-THO không gõ phiếu nhập. Hai mã đó chỉ tăng tồn khi mẻ hoàn thành.
+
+## 2. Điều kiện tự sinh đúng mã
+
+Điểm kiểm soát 2 đạt khi cùng lúc:
+- nhiệt độ đỉnh từ 107°C đến 110°C
+- hàm lượng thành phần chính lớn hơn 99%
+
+Có một lần ghi không đạt, hoặc chưa có lần ghi đạt, thì không được đóng thành phẩm.
+
+Quy tắc một lô:
+- Chọn «Đủ đóng thành phẩm» và điểm kiểm soát 2 đạt → tự sinh lô TP-…, vật tư TP-TCA, số kg = M_ra.
+- Chọn «Giữ thành phẩm thô», hoặc điểm kiểm soát 2 chưa đạt → tự sinh lô BTP-…, vật tư BTP-THO, số kg = M_ra.
+- Không tạo cả hai. Không tính BTP = kế hoạch trừ thực tế.
+
+M_ra là sản lượng thực tế người vận hành ghi lúc hoàn thành. Lô vào kho ở trạng thái chờ giải phóng. Sau khi bộ phận an toàn thực phẩm giải phóng, lô BTP-THO mới được đem vào chu kỳ B.
+
+## 3. Công thức cân bằng
+
+M_hao = M_vao − M_ra
+
+H = M_ra / M_vao × 100%
+
+M_hao không nhập kho, không thành một mã vật tư. H chỉ để xem mẻ, không dùng để tách thêm lô.
+
+Ví dụ chu kỳ A, không phải định mức nhà máy:
+- Xuất 100 kg NVL-QUE.
+- Ghi M_ra = 72 kg, điểm kiểm soát 2 đạt, chọn đóng thành phẩm.
+- Tự sinh TP-TCA 72 kg. Hao 28 kg không vào kho. H = 72%.
+- Cùng 72 kg nhưng chọn giữ thành phẩm thô, hoặc điểm kiểm soát 2 không đạt: tự sinh BTP-THO 72 kg, không sinh TP-TCA.
+
+Ví dụ chu kỳ B, tiếp ví dụ trên sau khi lô thô đã giải phóng:
+- Xuất 72 kg BTP-THO.
+- Ghi M_ra = 60 kg, điểm kiểm soát 2 đạt, chọn đóng thành phẩm.
+- Tự sinh TP-TCA 60 kg. Hao 12 kg không vào kho. H = 60 / 72 × 100% = 83,3%.
+- Nếu vẫn chưa đạt: tự sinh BTP-THO mới 60 kg. Lô 72 kg đã xuất không hoàn lại.
+
+## 4. Việc không lấy từ mẫu cũ
+
+- Không có chỉ tiêu «tinh dầu thô 1,5 kg» và «tinh dầu đạt 1,2 kg» trên cùng một mẻ. 1,5% là thu hồi từ vỏ, không áp cho dầu quế.
+- Không có dòng «10 kg nguyên liệu cần chưng cất lại». Chưng cất lại là cả một mẻ mới, đầu vào là lô BTP-THO, không phải 10% nguyên liệu còn lại trong nồi.
+- Không tách một mẻ thành ba mã: đạt, không đạt, và nguyên liệu tái chưng. Mẻ chỉ ghi một sản lượng và một mã đầu ra.
+
+1. tôi không hiểu nhập thủ công nó khác gì với gc và spc
+Trả lời
+- Ba thứ không thay nhau. Nhập thủ công là cách ghi một kết quả và chấm đạt hay không đạt. GC là nguồn số liệu từ máy sắc ký. SPC là biểu đồ xem chuỗi số đó có đang lệch hay không.
+
+Nhập thủ công
+- Dùng khi kiểm một lô hoặc một mẻ ngay lúc đó.
+- Dầu quế: gõ C14, ví dụ 13,5. Đạt nếu từ 13,02 đến 14,39. Ô này quyết định điểm kiểm soát 1 của lô nguyên liệu.
+- TP-TCA hoặc BTP-THO: gõ hàm lượng %, ví dụ 99,5. Đạt nếu lớn hơn 99. Ô này quyết định kết quả của lô thành phẩm hoặc thành phẩm thô.
+- Không điền cả hai số. Có C14 thì hệ thống chỉ chấm C14.
+- Ô «Dữ liệu sắc ký khí» chỉ là ghi chú, không chấm đạt. Bấm Lưu thì có một dòng trong bảng Kết quả kiểm nghiệm, trạng thái Đạt hoặc Không đạt. Kết quả đạt mới gửi Bộ phận an toàn thực phẩm giải phóng lô.
+
+GC — import tệp
+- Dùng khi máy sắc ký xuất nhiều mẫu, không gõ từng số.
+- File CSV hoặc Excel, mỗi dòng một phép đo: số lô, chỉ tiêu C14 hoặc tCA, giá trị, đơn vị phải là %, thời điểm, và trường hợp 1–5 nếu có.
+- File mẫu gc-giam-sat-mau.xlsx là dữ liệu giám sát giả, 120 dòng. Import xong thì các dòng đó cũng là kết quả kiểm nghiệm, cùng bảng với nhập thủ công.
+- Import không thay phiếu kiểm một lô đang chờ giải phóng. Muốn chấm lô NVL-QUE hoặc TP-TCA cụ thể thì vẫn dùng nhập thủ công.
+
+SPC — biểu đồ kiểm soát
+- Không phải chỗ nhập số. SPC đọc các kết quả đã có (từ file GC, hoặc từ nhập thủ công nếu ô ghi chú có trường hợp) rồi vẽ đường.
+- Chọn chỉ tiêu C14 hoặc t-CA, rồi chọn một trường hợp. Cần ít nhất 10 điểm thì mới vẽ.
+- Đường giữa là trung bình. Giới hạn trên và dưới là trung bình cộng trừ 3 lần độ lệch chuẩn.
+- Điểm nằm ngoài hai giới hạn là tín hiệu quá trình đang lệch, cần xem lại máy hoặc cách lấy mẫu. Vượt giới hạn SPC không tự biến lô thành không đạt. Đạt hay không đạt vẫn do ngưỡng C14 và hàm lượng % lúc nhập thủ công.
+
+## Vì sao có ba chức năng, mỗi cái đang kiểm cái gì
+
+Công ty chỉ có hai con số chất lượng, gắn hai đối tượng khác nhau:
+
+- C14, đơn vị dpm/gC, khoảng 13,02–14,39. Đây là điểm kiểm soát 1 của dầu quế mua về (NVL-QUE), lúc nhập kho hoặc khi phòng kiểm nghiệm ghi trên lô nguyên liệu. Không dùng C14 để chấm mẻ vừa cất xong.
+- Hàm lượng t-CA, đơn vị %. Lớn hơn 99 thì thành phần chính đủ. Dùng cho TP-TCA và BTP-THO. Trên phiếu kiểm nghiệm, lớn hơn 99 là Đạt, từ 99 trở xuống là Không đạt, không cần nhiệt độ. Trên mẻ sản xuất, điểm kiểm soát 2 vẫn cần cả nhiệt độ đỉnh 107–110°C; chỉ có % lúc ghi vận hành thì vẫn là chờ kiểm tra.
+
+Ba chức năng không phải ba lần chấm cùng một việc.
+
+Nhập thủ công — một lô hoặc một mẻ có đạt chuẩn không
+- Nhân viên có một kết quả vừa đo, chọn đúng lô hoặc đúng mẻ, gõ một số, bấm Lưu.
+- Phần mềm so số đó với ngưỡng ở trên và ghi Đạt, Không đạt, hoặc Chờ kiểm tra.
+- Kết quả Đạt của lô nguyên liệu mới đủ điều kiện gửi Bộ phận an toàn thực phẩm giải phóng. Không đạt thì lô không được xuất và có phiếu khắc phục.
+- Đây là căn cứ xử lý từng lô. SPC không làm việc này.
+
+Import GC — đưa nhiều số từ máy vào, khỏi gõ từng dòng
+- GC là máy sắc ký khí. Máy xuất file nhiều mẫu. Mỗi dòng là một phép đo: mã lô, chỉ tiêu C14 hoặc tCA, giá trị, đơn vị %.
+- Phần mềm kiểm file trước: đủ cột, đúng chỉ tiêu, đúng đơn vị, đúng lô đã có trong kho. Sai một dòng thì không lưu file đó.
+- Dòng hợp lệ vẫn được chấm bằng cùng ngưỡng với nhập thủ công, rồi nằm chung bảng kết quả. File không tự giải phóng lô. Muốn cho một lô cụ thể đi tiếp, vẫn xem kết quả của lô đó rồi làm bước phê duyệt.
+- File mẫu gc-giam-sat-mau.xlsx là số giả để có đủ điểm vẽ biểu đồ, không phải phiếu kiểm lô đang chờ xuất.
+
+SPC — nhiều lần đo có đang lệch bất thường không
+- Lấy các số đã lưu, cùng một chỉ tiêu, cùng một trường hợp 1–5. Dưới 10 điểm thì chưa vẽ.
+- Vẽ trung bình và hai đường trung bình cộng trừ 3 lần độ lệch chuẩn.
+- Một điểm nhảy ra ngoài hai đường là tín hiệu quá trình lệch (máy, cách lấy mẫu, mẻ nguyên liệu), để người phụ trách đi xem nguyên nhân.
+- Điểm ngoài đường không tự đổi lô thành Không đạt. Ngược lại, một lô Không đạt vì C14 ngoài 13,02–14,39 vẫn có thể nằm trong đường SPC nếu cả chuỗi đều lệch như vậy. Hai việc này trả lời hai câu khác nhau.
+
+Một câu cho mỗi chức năng:
+- Nhập thủ công: lô này có đạt chuẩn để giải phóng không?
+- Import GC: làm sao đưa cả file máy vào mà không gõ lại?
+- SPC: chuỗi kết quả nhiều lần có đang chạy đều không?
+
+## Phương án xử lý vừa ghi — phần mềm đang làm tới đâu
+
+Đã làm đúng hướng phương án:
+- Nhập thủ công và file GC cùng vào bảng kết quả kiểm nghiệm, có giờ và người lưu.
+- Ghi chú sắc ký khí không chấm đạt hay không đạt.
+- Biểu đồ SPC không quyết định giải phóng lô.
+- Thiếu cả hai số thì không ghi Đạt, mà ghi Chờ kiểm tra.
+- Không đạt tạo phiếu khắc phục. Kết quả mới là một dòng mới, không ghi đè dòng cũ. Riêng C14 trên lô thì lần ghi sau cập nhật trạng thái điểm kiểm soát 1 của lô đó.
+
+Đã làm theo phương án, ghi trong `nhap/kn.md`:
+- Để trống chỉ tiêu đúng loại mẫu, gõ cả C14 lẫn hàm lượng %, hoặc số âm: không lưu.
+- C14 ngoài 13,02–14,39, hoặc hàm lượng từ 99 trở xuống: vẫn lưu và ghi Không đạt.
+- File GC lưu dòng đúng và báo riêng dòng sai. Sai cả tệp (thiếu cột, không có dòng đúng) thì không lưu dòng nào.
+- Không thêm trạng thái «Đã tái xử lý». Chưng cất lại vẫn là một mẻ sản xuất mới, đầu vào là lô BTP-THO đã giải phóng.

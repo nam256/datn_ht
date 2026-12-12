@@ -25,8 +25,9 @@ from app.schemas import (
     StockBatchOut,
 )
 from app.services.audit import log_action
-from app.services.capa import create_capa_for_failure, transition_capa
+from app.services.capa import create_capa_for_failure, describe_capa_source, transition_capa
 from app.services.pdf_export import release_certificate_pdf
+from app.services.gc_sample import SAMPLE_BATCH_NO
 from app.services.quality_release import (
     can_download_release_certificate,
     get_release_approval,
@@ -43,7 +44,7 @@ def list_quality_batches(
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    query = db.query(StockBatch)
+    query = db.query(StockBatch).filter(StockBatch.batch_no != SAMPLE_BATCH_NO)
     if status:
         query = query.filter(StockBatch.quality_status == status)
     if q and q.strip():
@@ -154,14 +155,19 @@ def batch_release_certificate(
     )
 
 
-def _action_out(item: CorrectiveAction) -> CorrectiveActionOut:
+def _action_out(db: Session, item: CorrectiveAction) -> CorrectiveActionOut:
+    label = describe_capa_source(db, item.source_type or item.entity_type, item.source_id or item.entity_id)
+    title = item.title
+    if title and "#" in title and (item.source_type or item.entity_type) == "lab_test":
+        title = f"Khắc phục {label}"
     return CorrectiveActionOut(
         id=item.id,
         entity_type=item.entity_type,
         entity_id=item.entity_id,
-        title=item.title,
+        title=title,
         source_type=item.source_type,
         source_id=item.source_id,
+        source_label=label,
         reason=item.reason,
         root_cause=item.root_cause,
         action_taken=item.action_taken,
@@ -194,7 +200,7 @@ def list_actions(
     elif scope == "open":
         query = query.filter(CorrectiveAction.status != CapaStatus.closed)
     rows = query.order_by(CorrectiveAction.created_at.desc()).limit(200).all()
-    return [_action_out(row) for row in rows]
+    return [_action_out(db, row) for row in rows]
 
 
 @router.post("/corrective-actions", response_model=CorrectiveActionOut, status_code=201)
@@ -222,7 +228,7 @@ def create_action(
     log_action(db, user, "CORRECTIVE", data.entity_type, str(data.entity_id), data.reason[:80])
     db.commit()
     db.refresh(item)
-    return _action_out(item)
+    return _action_out(db, item)
 
 
 @router.post(
@@ -252,7 +258,7 @@ def change_action_status(
         )
         db.commit()
         db.refresh(item)
-        return _action_out(item)
+        return _action_out(db, item)
     except HTTPException:
         db.rollback()
         raise

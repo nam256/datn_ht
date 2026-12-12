@@ -106,6 +106,31 @@ def test_next_ref_continues_from_trailing_number(env):
     assert nxt == "NVL-008"
 
 
+def test_receipt_lot_prefix_follows_material_type(env):
+    client, _Session = env
+    headers = _headers(client)
+    mats = client.get("/api/v1/materials", headers=headers).json()
+    nvl = next(item for item in mats if item["code"] == "NVL-QUE")
+    btp = next(item for item in mats if item["code"] == "BTP-THO")
+
+    def receive(material_id: int) -> dict:
+        response = client.post(
+            "/api/v1/stock/receipts",
+            json={"material_id": material_id, "quantity": 10, "warehouse_id": 1},
+            headers=headers,
+        )
+        assert response.status_code == 201
+        return response.json()
+
+    nvl_lot = receive(nvl["id"])
+    btp_lot = receive(btp["id"])
+    assert nvl_lot["batch_no"] == "NVL-001"
+    assert nvl_lot["material_code"] == "NVL-QUE"
+    assert btp_lot["batch_no"] == "BTP-001"
+    assert btp_lot["material_code"] == "BTP-THO"
+    assert nvl_lot["id"] != btp_lot["id"]
+
+
 def test_summarize_inventory_subtracts_active_reservation(env):
     _client, Session = env
     with Session() as db:
@@ -344,7 +369,47 @@ def test_period_inventory_opening_in_out_closing(env):
     assert "190.000" in text
 
 
-def test_period_inventory_accepts_inverted_or_named_dates(env):
+def test_period_inventory_hides_lots_outside_the_range(env):
+    client, Session = env
+    headers, _batch = _receive_release_issue(client, Session, inbound=200, outbound=10)
+    before = client.get(
+        "/api/v1/reports/inventory/period",
+        params={"date_from": "2025-05-12", "date_to": "2025-06-12"},
+        headers=headers,
+    )
+    assert before.status_code == 200
+    assert before.json()["items"] == []
+
+    later_from = (date.today() + timedelta(days=1)).isoformat()
+    later_to = (date.today() + timedelta(days=5)).isoformat()
+    after = client.get(
+        "/api/v1/reports/inventory/period",
+        params={"date_from": later_from, "date_to": later_to},
+        headers=headers,
+    )
+    assert after.status_code == 200
+    row = next(item for item in after.json()["items"] if item["material_code"] == "NVL-QUE")
+    assert row["opening"] == 190
+    assert row["inbound"] == 0
+    assert row["outbound"] == 0
+    assert row["closing"] == 190
+
+
+def test_dashboard_charts_stock_mix_and_monthly_flow(env):
+    client, Session = env
+    headers, _batch = _receive_release_issue(client, Session, inbound=200, outbound=10)
+    response = client.get("/api/v1/dashboard/charts", headers=headers)
+    assert response.status_code == 200
+    payload = response.json()
+    mix = {item["key"]: item["count"] for item in payload["stock_mix"]}
+    assert mix == {"in_stock": 1, "low": 0, "out": 2}
+    assert len(payload["months"]) == 6
+    current = payload["months"][-1]
+    assert current["inbound_kg"] == 200
+    assert current["outbound_kg"] == 10
+
+
+def test_period_inventory_rejects_inverted_dates(env):
     client, Session = env
     headers, _batch = _receive_release_issue(client, Session, inbound=200, outbound=10)
     later = (date.today() + timedelta(days=5)).isoformat()
@@ -354,10 +419,8 @@ def test_period_inventory_accepts_inverted_or_named_dates(env):
         params={"date_from": later, "date_to": earlier},
         headers=headers,
     )
-    assert inverted.status_code == 200
-    payload = inverted.json()
-    assert payload["date_from"] == earlier
-    assert payload["date_to"] == later
+    assert inverted.status_code == 400
+    assert "Từ ngày" in inverted.json()["detail"]
 
 
 def test_receipt_pdf_keeps_original_inbound_qty_after_issue(env):

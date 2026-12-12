@@ -79,6 +79,8 @@ export default function QualityRelease({ user }: Props) {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [decision, setDecision] = useState<{ batch: QualityBatch; toStatus: QualityStatus; note: string } | null>(null);
+  const [decisionError, setDecisionError] = useState<string | null>(null);
 
   const loadBatches = useCallback(async () => {
     setError(null);
@@ -116,27 +118,16 @@ export default function QualityRelease({ user }: Props) {
     }
   }
 
-  async function transition(batch: QualityBatch, toStatus: QualityStatus) {
-    if (toStatus === "awaiting_release" && batch.ccp1_status !== "pass") {
-      setError(
-        batch.ccp1_status === "fail"
-          ? `Lô ${batch.batch_no} điểm kiểm soát 1 không đạt — không thể gửi Bộ phận an toàn thực phẩm. Hãy kiểm nghiệm lại hoặc từ chối lô.`
-          : `Lô ${batch.batch_no} chưa đạt điểm kiểm soát 1 — Phòng kiểm nghiệm cần nhập kết quả đạt trước khi gửi phê duyệt.`,
-      );
-      return;
+  useEffect(() => {
+    if (!decision) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setDecision(null);
     }
-    const approvalAction = toStatus === "released" || toStatus === "rejected";
-    let note = "Thao tác trên bảng phê duyệt chất lượng";
-    if (approvalAction) {
-      const enteredNote = window.prompt("Nhập lý do phê duyệt/từ chối lô:");
-      if (enteredNote === null) return;
-      if (!enteredNote.trim()) {
-        setError("Vui lòng nhập lý do trước khi xác nhận điện tử.");
-        return;
-      }
-      if (!window.confirm(`Xác nhận điện tử quyết định cho lô ${batch.batch_no}?`)) return;
-      note = enteredNote.trim();
-    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [decision]);
+
+  async function applyTransition(batch: QualityBatch, toStatus: QualityStatus, note: string) {
     setError(null);
     setSuccess(null);
     setBusyId(batch.id);
@@ -157,6 +148,35 @@ export default function QualityRelease({ user }: Props) {
     } finally {
       setBusyId(null);
     }
+  }
+
+  async function transition(batch: QualityBatch, toStatus: QualityStatus) {
+    if (toStatus === "awaiting_release" && batch.ccp1_status !== "pass") {
+      setError(
+        batch.ccp1_status === "fail"
+          ? `Lô ${batch.batch_no} điểm kiểm soát 1 không đạt — không thể gửi Bộ phận an toàn thực phẩm. Hãy kiểm nghiệm lại hoặc từ chối lô.`
+          : `Lô ${batch.batch_no} chưa đạt điểm kiểm soát 1 — Phòng kiểm nghiệm cần nhập kết quả đạt trước khi gửi phê duyệt.`,
+      );
+      return;
+    }
+    if (toStatus === "released" || toStatus === "rejected") {
+      setDecisionError(null);
+      setDecision({ batch, toStatus, note: "" });
+      return;
+    }
+    await applyTransition(batch, toStatus, "Thao tác trên bảng phê duyệt chất lượng");
+  }
+
+  async function submitDecision() {
+    if (!decision) return;
+    const note = decision.note.trim();
+    if (!note) {
+      setDecisionError("Vui lòng nhập lý do trước khi xác nhận.");
+      return;
+    }
+    const current = decision;
+    setDecision(null);
+    await applyTransition(current.batch, current.toStatus, note);
   }
 
   async function downloadCertificate(batch: QualityBatch) {
@@ -308,6 +328,47 @@ export default function QualityRelease({ user }: Props) {
             ))}
           </ul>
         </>
+      )}
+      {decision && (
+        <div className="app-dialog" role="dialog" aria-modal="true" aria-labelledby="quality-decision-title">
+          <button type="button" className="app-dialog__backdrop" aria-label="Đóng" onClick={() => setDecision(null)} />
+          <form
+            className="app-dialog__panel"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submitDecision();
+            }}
+          >
+            <h2 id="quality-decision-title">
+              {decision.toStatus === "released" ? "Giải phóng lô" : "Từ chối lô"} {decision.batch.batch_no}
+            </h2>
+            <p>Nhập lý do. Quyết định được ghi vào lịch sử lô.</p>
+            <label>
+              Lý do
+              <textarea
+                value={decision.note}
+                autoFocus
+                rows={3}
+                placeholder={
+                  decision.toStatus === "released"
+                    ? "Ví dụ: Kết quả kiểm nghiệm đạt, đủ điều kiện giải phóng"
+                    : "Ví dụ: Không đạt chỉ tiêu, không giải phóng lô"
+                }
+                onChange={(event) => {
+                  setDecisionError(null);
+                  setDecision({ ...decision, note: event.target.value });
+                }}
+              />
+            </label>
+            {decisionError && <p className="app-dialog__error">{decisionError}</p>}
+            <div className="app-dialog__actions">
+              <button type="button" className="secondary" onClick={() => setDecision(null)}>
+                Hủy
+              </button>
+              <button type="submit">Xác nhận</button>
+            </div>
+          </form>
+        </div>
       )}
       {selected && (
         <section className="card quality-history">

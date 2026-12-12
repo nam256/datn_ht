@@ -25,9 +25,18 @@ import PageHeader from "../components/ui/PageHeader";
 import PdfPreviewDialog, { usePdfPreview } from "../components/PdfPreviewDialog";
 import { shortRef, sortByRef } from "../shortRef";
 
-function orderedRange(from: string, to: string): { from?: string; to?: string } {
-  if (from && to && from > to) return { from: to, to: from };
+function plainRange(from: string, to: string): { from?: string; to?: string } {
   return { from: from || undefined, to: to || undefined };
+}
+
+function rangeInverted(from: string, to: string): boolean {
+  return Boolean(from && to && from > to);
+}
+
+function formatIsoDay(iso: string): string {
+  const [year, month, day] = iso.split("-");
+  if (!year || !month || !day) return iso;
+  return `${day}/${month}/${year}`;
 }
 
 function rangeQuery(range: { from?: string; to?: string }): string {
@@ -154,8 +163,10 @@ export default function Reports() {
     }
   }
 
-  const issueRange = orderedRange(issueFrom, issueTo);
-  const periodRange = orderedRange(periodFrom, periodTo);
+  const issueRange = plainRange(issueFrom, issueTo);
+  const periodRange = plainRange(periodFrom, periodTo);
+  const periodInvalid = rangeInverted(periodFrom, periodTo);
+  const issueInvalid = rangeInverted(issueFrom, issueTo);
   const batchLabel = selectedBatch ? shortRef(selectedBatch.batch_no) : "Chưa chọn";
   const orderLabel = selectedOrder ? shortRef(selectedOrder.order_no) : "Chưa chọn";
   const issueLabel = selectedIssue ? shortRef(selectedIssue.reference_no) : "";
@@ -249,8 +260,8 @@ export default function Reports() {
         <section className="card report-section">
           <h3>Báo cáo tồn kho theo kỳ</h3>
           <p>
-            Tồn đầu / nhập / xuất / hoàn tồn / tồn cuối. Để trống ngày thì lấy từ đầu tháng đến hôm nay.
-            Số tính ngược từ sổ movement, không phải khóa sổ kế toán.
+            Tồn đầu / nhập / xuất / hoàn tồn / tồn cuối, tính theo ngày trên phiếu của từng lô.
+            Kỳ không có lô thì báo cáo trống. Để trống ngày thì lấy từ đầu tháng đến hôm nay.
           </p>
           <div className="report-actions">
             <label>
@@ -261,9 +272,16 @@ export default function Reports() {
               Đến ngày
               <input type="date" value={periodTo} onChange={(e) => setPeriodTo(e.target.value)} />
             </label>
+            {(periodFrom || periodTo) && (
+              <p className={periodInvalid ? "error" : "field-hint"}>
+                {periodInvalid
+                  ? `Từ ngày ${formatIsoDay(periodFrom)} đang sau đến ngày ${formatIsoDay(periodTo)}. Chọn lại khoảng ngày — báo cáo không được xuất.`
+                  : `Kỳ báo cáo: ${periodFrom ? formatIsoDay(periodFrom) : "đầu tháng"} – ${periodTo ? formatIsoDay(periodTo) : "hôm nay"}.`}
+              </p>
+            )}
             <button
               type="button"
-              disabled={!!loading}
+              disabled={!!loading || periodInvalid}
               onClick={() => run("Tồn kho theo kỳ (CSV)", () => downloadInventoryPeriodCsv(periodRange))}
             >
               {loading === "Tồn kho theo kỳ (CSV)" ? "Đang tải..." : "Tải tệp CSV"}
@@ -271,7 +289,7 @@ export default function Reports() {
             <button
               type="button"
               className="secondary"
-              disabled={!!loading}
+              disabled={!!loading || periodInvalid}
               onClick={() => {
                 void preview(
                   "Tồn kho theo kỳ (PDF)",
@@ -285,7 +303,7 @@ export default function Reports() {
             <button
               type="button"
               className="secondary"
-              disabled={!!loading}
+              disabled={!!loading || periodInvalid}
               onClick={() => run("Tồn kho theo kỳ (PDF)", () => downloadInventoryPeriodPdf(periodRange))}
             >
               {loading === "Tồn kho theo kỳ (PDF)" ? "Đang tải..." : "Tải tệp PDF"}
@@ -305,9 +323,14 @@ export default function Reports() {
               Đến ngày
               <input type="date" value={issueTo} onChange={(e) => setIssueTo(e.target.value)} />
             </label>
+            {issueInvalid && (
+              <p className="error">
+                Từ ngày {formatIsoDay(issueFrom)} đang sau đến ngày {formatIsoDay(issueTo)}. Chọn lại khoảng ngày — sổ xuất không được xuất.
+              </p>
+            )}
             <button
               type="button"
-              disabled={!!loading}
+              disabled={!!loading || issueInvalid}
               onClick={() => run("Sổ xuất kho (CSV)", () => downloadIssueLedgerCsv(issueRange))}
             >
               {loading === "Sổ xuất kho (CSV)" ? "Đang tải..." : "Tải tệp CSV"}
@@ -315,7 +338,7 @@ export default function Reports() {
             <button
               type="button"
               className="secondary"
-              disabled={!!loading}
+              disabled={!!loading || issueInvalid}
               onClick={() => {
                 void preview(
                   "Sổ xuất kho (PDF)",
@@ -329,7 +352,7 @@ export default function Reports() {
             <button
               type="button"
               className="secondary"
-              disabled={!!loading}
+              disabled={!!loading || issueInvalid}
               onClick={() => run("Sổ xuất kho (PDF)", () => downloadIssueLedgerPdf(issueRange))}
             >
               {loading === "Sổ xuất kho (PDF)" ? "Đang tải..." : "Tải tệp PDF"}

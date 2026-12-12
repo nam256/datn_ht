@@ -496,7 +496,7 @@ def period_inventory_pdf(
         for row in rows
     ]
     if not body:
-        body.append(("—", "Chưa có vật tư", "—", "0.000", "0.000", "0.000", "0.000", "0.000"))
+        body.append(("—", "Không có lô trong kỳ này", "—", "0.000", "0.000", "0.000", "0.000", "0.000"))
     return _build_table_pdf(
         f"Báo cáo tồn kho theo kỳ ({date_from} → {date_to})",
         "Báo cáo tồn kho theo kỳ",

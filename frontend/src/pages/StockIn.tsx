@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createReceipt, getMaterials } from "../api";
 import ProductThumb from "../components/ProductThumb";
 import { LOAI_VAT_TU, nhan } from "../labels";
+import { shortRef } from "../shortRef";
 import AlertBanner from "../components/ui/AlertBanner";
 import PageHeader from "../components/ui/PageHeader";
 import StatusBadge from "../components/ui/StatusBadge";
@@ -61,12 +62,11 @@ export default function StockIn() {
       try {
         const result = (await getMaterials()) as Material[];
         if (!active) return;
-        const sorted = [...result].sort((a, b) => {
-          const rank = (type?: string) => (type === "NVL" ? 0 : type === "BTP" ? 1 : 2);
-          return rank(a.type) - rank(b.type) || a.code.localeCompare(b.code);
-        });
+        const sorted = result
+          .filter((item) => item.type === "NVL")
+          .sort((a, b) => a.code.localeCompare(b.code));
         setMaterials(sorted);
-        const preferred = sorted.find((item) => item.type === "NVL") ?? sorted[0];
+        const preferred = sorted[0];
         if (preferred) setMaterialId(String(preferred.id));
       } catch (error) {
         if (!active) return;
@@ -121,7 +121,7 @@ export default function StockIn() {
         notes: notes.trim() || null,
       });
       setMsg(
-        `Đã tạo phiếu nhập. Lô ${batch.batch_no} đang cách ly — hạn dùng ${formatVnDate(expiryDate)}.`,
+        `Đã tạo phiếu nhập. Lô ${shortRef(batch.batch_no)} (${batch.material_code || selected?.code || "vật tư"}) đang cách ly — hạn dùng ${formatVnDate(expiryDate)}.`,
       );
       setBatchNo("");
       setNotes("");
@@ -352,6 +352,10 @@ export default function StockIn() {
                       </span>
                     </div>
                   </dd>
+                </div>
+                <div>
+                  <dt>Mã lô</dt>
+                  <dd>{batchNo.trim() || `${selected.type === "BTP" ? "BTP" : selected.type === "TP" ? "TP" : "NVL"}-…`}</dd>
                 </div>
                 <div>
                   <dt>Số lượng</dt>

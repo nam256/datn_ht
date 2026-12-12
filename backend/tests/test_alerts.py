@@ -67,12 +67,12 @@ def test_seed_stock_empty_for_warehouse_not_lab(env):
     assert "out_of_stock" not in lab
 
 
-def test_seed_includes_purchase_and_capa_alerts(env):
+def test_seed_includes_purchase_alert_without_sample_capa(env):
     client, _ = env
     kho = _kinds(client, "thu_kho", "kho123")
     ql = _kinds(client, "ql_nm", "ql123")
     assert "purchase_pending" in kho
-    assert "capa_due_soon" in ql
+    assert "capa_due_soon" not in ql
 
 
 def test_expired_and_expiring_batches_alert(env):

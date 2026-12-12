@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 SAMPLE_BATCH_NO = "NVL-GC-001"
+SAMPLE_PRODUCT = "Tinh dầu quế (NVL-QUE)"
 
 # Giá trị nằm trong ngưỡng chất lượng (C14 13,02–14,39; t-CA > 99) nhưng
 # đủ tách để biểu đồ SPC phân biệt ổn định, gần giới hạn và vượt UCL/LCL.
@@ -73,35 +74,48 @@ def build_sample_workbook() -> bytes:
     data = workbook.active
     data.title = "DuLieu"
     header_font = Font(bold=True)
-    headers = ["batch_no", "analyte", "value", "unit", "tested_at", "case"]
+    headers = ["batch_no", "san_pham", "analyte", "value", "unit", "tested_at", "case"]
     data.append(headers)
     for cell in data[1]:
         cell.font = header_font
     for row in sample_rows():
-        data.append([row.batch_no, row.analyte, row.value, row.unit, row.tested_at, int(row.case)])
-    for column, width in zip("ABCDEF", (16, 12, 12, 10, 22, 10), strict=True):
+        data.append(
+            [row.batch_no, SAMPLE_PRODUCT, row.analyte, row.value, row.unit, row.tested_at, int(row.case)]
+        )
+    for column, width in zip("ABCDEFG", (16, 28, 12, 12, 10, 22, 10), strict=True):
         data.column_dimensions[column].width = width
 
     guide = workbook.create_sheet("HuongDan")
-    guide.append(["Trường hợp", "Dữ liệu mẫu", "Ý nghĩa"])
+    guide.append(["Cột", "Nghĩa khi mở file"])
     for cell in guide[1]:
         cell.font = header_font
+    for note in [
+        ("batch_no", "Số lô. Cả file mẫu là một lô: NVL-GC-001."),
+        ("san_pham", "Sản phẩm của lô đó. File mẫu chỉ có tinh dầu quế, mã NVL-QUE. Không có thành phẩm TP-TCA."),
+        ("analyte", "Chỉ tiêu. C14 là chỉ số dầu quế. tCA là hàm lượng thành phần chính, đơn vị %."),
+        ("value", "Số đo."),
+        ("unit", "Phải là %."),
+        ("tested_at", "Thời điểm đo."),
+        ("case", "Trường hợp vẽ biểu đồ: 1 ổn định, 2 dao động nhẹ, 3 gần giới hạn, 4 vượt trên, 5 dưới giới hạn."),
+    ]:
+        guide.append(list(note))
+    guide.append([])
+    guide.append(["Trường hợp", "Dữ liệu mẫu", "Ý nghĩa"])
     for note in CASE_NOTES:
         guide.append(list(note))
     guide.append([])
     notes = [
-        "Mỗi trường hợp có 12 điểm Chỉ số C14 và 12 điểm hàm lượng t-Cinnamic Aldehyde.",
-        "Sheet DuLieu dùng để import. Cột: batch_no, analyte, value, unit, tested_at, case.",
-        "Lô mẫu là NVL-GC-001. Nếu chưa có, hệ thống tạo lô tồn 0 khi import.",
-        "Đường trung tâm (CL) là giá trị trung bình. UCL = trung bình + 3σ. LCL = trung bình − 3σ.",
-        "Sai số là mức chênh lệch giữa giá trị đo được và giá trị trung bình của các mẫu.",
-        "Vượt giới hạn kiểm soát SPC không đồng nghĩa ngay với việc sản phẩm không đạt tiêu chuẩn chất lượng.",
+        "File này không phải danh sách nhiều sản phẩm. 120 dòng đều thuộc lô mẫu NVL-GC-001, sản phẩm tinh dầu quế.",
+        "Mục đích là có đủ điểm để vẽ biểu đồ SPC. Import không tạo thành phẩm và không tăng tồn kho.",
+        "Sheet DuLieu là sheet được import. Cột san_pham chỉ để đọc, phần mềm không dùng cột đó để chấm.",
+        "Đường trung tâm là giá trị trung bình. Giới hạn trên = trung bình + 3 lần độ lệch chuẩn. Giới hạn dưới = trung bình − 3 lần độ lệch chuẩn.",
+        "Điểm ngoài hai giới hạn là tín hiệu quá trình lệch, không tự biến dòng thành Không đạt.",
     ]
     for note in notes:
         guide.append([note])
-    guide.column_dimensions["A"].width = 22
-    guide.column_dimensions["B"].width = 36
-    guide.column_dimensions["C"].width = 32
+    guide.column_dimensions["A"].width = 16
+    guide.column_dimensions["B"].width = 88
+    guide.column_dimensions["C"].width = 28
 
     buffer = io.BytesIO()
     workbook.save(buffer)

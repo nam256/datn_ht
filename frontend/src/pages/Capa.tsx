@@ -49,19 +49,16 @@ function sourceRoute(item: CorrectiveAction) {
 }
 
 function sourceLabel(item: CorrectiveAction) {
+  if (item.source_label) return item.source_label;
   const labels: Record<string, string> = {
     lab_test: "Kiểm nghiệm",
-    operation_record: "Vận hành CCP2",
-    stock_batch: "Lô chất lượng",
-    quality_rejection: "Từ chối chất lượng",
+    operation_record: "Mẻ sản xuất",
+    stock_batch: "Lô",
+    quality_rejection: "Lô",
     inventory: "Tồn kho",
     system: "Tồn kho",
   };
-  const key = item.source_type || item.entity_type || "";
-  const name = labels[key] ?? "Khác";
-  const id = item.source_id ?? item.entity_id;
-  if (!id) return name;
-  return `${name} #${id}`;
+  return labels[item.source_type || item.entity_type || ""] ?? "Khác";
 }
 
 function isOverdue(item: CorrectiveAction) {

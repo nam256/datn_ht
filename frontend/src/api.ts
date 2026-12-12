@@ -59,6 +59,8 @@ export type QualityBatch = {
   reserved_qty: number;
   available_qty: number;
   has_release_certificate?: boolean;
+  material_code?: string;
+  material_name?: string;
 };
 
 export type FefoAllocation = {
@@ -105,6 +107,7 @@ export type CorrectiveAction = {
   title: string | null;
   source_type: string | null;
   source_id: number | null;
+  source_label: string | null;
   reason: string;
   root_cause: string | null;
   action_taken: string | null;
@@ -277,6 +280,22 @@ export async function getDashboard(): Promise<Record<string, number>> {
   return request("/dashboard/summary");
 }
 
+export type StockMixSlice = { key: string; label: string; count: number };
+export type MonthlyFlowPoint = {
+  month: string;
+  label: string;
+  inbound_kg: number;
+  outbound_kg: number;
+};
+export type DashboardCharts = {
+  stock_mix: StockMixSlice[];
+  months: MonthlyFlowPoint[];
+};
+
+export async function getDashboardCharts(): Promise<DashboardCharts> {
+  return request("/dashboard/charts");
+}
+
 export type AlertItem = {
   id: string;
   kind: string;
@@ -299,8 +318,8 @@ export async function getMaterials(): Promise<any[]> {
   return request("/materials");
 }
 
-export async function getBatches(): Promise<QualityBatch[]> {
-  return request("/stock/batches");
+export async function getBatches(includeZero = false): Promise<QualityBatch[]> {
+  return request(`/stock/batches${includeZero ? "?include_zero=true" : ""}`);
 }
 
 export async function getQualityBatches(status = "", q = ""): Promise<QualityBatch[]> {
@@ -411,11 +430,11 @@ export async function addOperation(orderId: number, data: Record<string, unknown
   });
 }
 
-export async function completeProductionOrder(orderId: number, actual_qty: number) {
+export async function completeProductionOrder(orderId: number, actual_qty: number, as_finished: boolean) {
   return request(`/production/orders/${orderId}/complete`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ actual_qty }),
+    body: JSON.stringify({ actual_qty, as_finished }),
   });
 }
 
@@ -436,6 +455,7 @@ export type GcImportResult = {
   duplicate: boolean;
   sha256: string;
   row_count: number;
+  errors?: string[];
 };
 
 export type SpcPoint = {
@@ -444,6 +464,8 @@ export type SpcPoint = {
   batch_no: string;
   out_of_control: boolean;
   case?: string | null;
+  source_line?: number | null;
+  product?: string | null;
 };
 
 export type SpcResult = {

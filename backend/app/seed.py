@@ -1,5 +1,3 @@
-from datetime import date, timedelta
-
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -7,7 +5,6 @@ from app.core.security import hash_password
 from app.database import Base, is_sqlite
 from app import models as _models  # noqa: F401 — đăng ký toàn bộ bảng vào metadata
 from app.models import (
-    CapaStatus,
     CorrectiveAction,
     Material,
     MaterialType,
@@ -104,10 +101,9 @@ def _ensure_master_data(db: Session) -> None:
 
 
 def _ensure_demo_alerts(db: Session) -> None:
-    """Yêu cầu mua + CAPA sắp hạn — không thêm kg tồn kho."""
+    """Yêu cầu mua mẫu cho chuông thủ kho. Không tạo hồ sơ khắc phục giả sắp hết hạn."""
     material = db.query(Material).filter(Material.code == "NVL-QUE").first()
     thu_kho = db.query(User).filter(User.username == "thu_kho").first()
-    attp = db.query(User).filter(User.username == "attp").first()
     if material and thu_kho:
         exists = db.query(PurchaseRequest).filter(PurchaseRequest.reason == DEMO_PR_REASON).first()
         if exists is None:
@@ -120,28 +116,8 @@ def _ensure_demo_alerts(db: Session) -> None:
                     created_by_id=thu_kho.id,
                 )
             )
-    if attp:
-        exists = (
-            db.query(CorrectiveAction).filter(CorrectiveAction.title == DEMO_CAPA_TITLE).first()
-        )
-        if exists is None:
-            db.add(
-                CorrectiveAction(
-                    entity_type="inventory",
-                    entity_id=0,
-                    source_type="inventory",
-                    source_id=None,
-                    title=DEMO_CAPA_TITLE,
-                    reason="Hạn khắc phục gần đến — kiểm tra chuông cảnh báo",
-                    status=CapaStatus.open,
-                    due_date=date.today() + timedelta(days=2),
-                    created_by_id=attp.id,
-                )
-            )
-        else:
-            exists.entity_type = "inventory"
-            exists.source_type = "inventory"
-            exists.source_id = None
+    for sample in db.query(CorrectiveAction).filter(CorrectiveAction.title == DEMO_CAPA_TITLE).all():
+        db.delete(sample)
 
 
 def _clear_all_app_tables(db: Session) -> None:

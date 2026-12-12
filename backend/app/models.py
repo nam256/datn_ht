@@ -203,6 +203,9 @@ class LabTest(Base):
     created_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
+    batch: Mapped["StockBatch | None"] = relationship(foreign_keys=[batch_id])
+    order: Mapped["ProductionOrder | None"] = relationship(foreign_keys=[order_id])
+
 
 class PurchaseRequest(Base):
     __tablename__ = "purchase_requests"

@@ -52,6 +52,50 @@ function formatQty(value: number): string {
   return value.toLocaleString("vi-VN", { maximumFractionDigits: 3 });
 }
 
+function stockStatusLabel(low: boolean): string {
+  return low ? "Dưới tối thiểu" : "Đủ tối thiểu";
+}
+
+function StockBreakdown({ row }: { row: Row }) {
+  const facts: [string, number][] = [
+    ["Trong kho", row.total_quantity],
+    ["Giữ chỗ", row.reserved_quantity],
+    ["Tối thiểu", row.min_stock],
+  ];
+  return (
+    <div className={`inventory-stock${row.low_stock ? " inventory-stock--low" : ""}`}>
+      <strong>
+        {formatQty(row.available_quantity)} <span className="inventory-unit">{row.unit}</span>
+      </strong>
+      <span className="inventory-stock__caption">Có thể xuất</span>
+      <dl className="inventory-stock__facts">
+        {facts.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>
+              {formatQty(value)} {row.unit}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <span
+        className="inventory-stock-bar"
+        aria-hidden="true"
+        style={{
+          ["--stock-ratio" as string]: `${Math.min(
+            100,
+            row.min_stock > 0
+              ? (row.available_quantity / row.min_stock) * 100
+              : row.available_quantity > 0
+                ? 100
+                : 0,
+          )}%`,
+        }}
+      />
+    </div>
+  );
+}
+
 function formatExpiry(value: string | null, hasStock: boolean) {
   if (value) {
     const date = new Date(`${value}T00:00:00`);
@@ -79,7 +123,7 @@ function formatQuality(statuses: QualityStatus[] | undefined, hasStock: boolean)
       </div>
     );
   }
-  return <span className="inventory-muted">{hasStock ? "Chưa có trạng thái" : "Chưa có lô"}</span>;
+  return <span className="inventory-muted">{hasStock ? "Chưa có trạng thái" : "—"}</span>;
 }
 
 export default function Inventory({ user }: Props) {
@@ -291,33 +335,9 @@ export default function Inventory({ user }: Props) {
     },
     {
       key: "stock",
-      header: "Tồn khả dụng",
+      header: "Có thể xuất",
       className: "col-stock",
-      render: (row) => (
-        <div className={`inventory-stock${row.low_stock ? " inventory-stock--low" : ""}`}>
-          <strong>
-            {formatQty(row.available_quantity)} <span className="inventory-unit">{row.unit}</span>
-          </strong>
-          <span>
-            Trong kho {formatQty(row.total_quantity)} · Giữ chỗ SX {formatQty(row.reserved_quantity)} ·
-            Tối thiểu {formatQty(row.min_stock)}
-          </span>
-          <span
-            className="inventory-stock-bar"
-            aria-hidden="true"
-            style={{
-              ["--stock-ratio" as string]: `${Math.min(
-                100,
-                row.min_stock > 0
-                  ? (row.available_quantity / row.min_stock) * 100
-                  : row.available_quantity > 0
-                    ? 100
-                    : 0,
-              )}%`,
-            }}
-          />
-        </div>
-      ),
+      render: (row) => <StockBreakdown row={row} />,
     },
     {
       key: "expiry",
@@ -338,7 +358,7 @@ export default function Inventory({ user }: Props) {
       render: (row) => (
         <StatusBadge
           status={row.low_stock ? "fail" : "pass"}
-          label={row.low_stock ? "Tồn thấp" : "Đủ tồn"}
+          label={stockStatusLabel(row.low_stock)}
         />
       ),
     },
@@ -355,7 +375,7 @@ export default function Inventory({ user }: Props) {
     <div className="page-shell inventory-page">
       <PageHeader
         title="Báo cáo tồn kho"
-        description="Theo dõi tồn khả dụng, hạn dùng và cảnh báo vật tư dưới mức tối thiểu."
+        description="Số lớn là kg có thể xuất: trong kho trừ giữ chỗ. Đủ tối thiểu khi số đó không thấp hơn mức tối thiểu của vật tư."
         actions={
           <div className="inventory-export">
             <button
@@ -385,11 +405,11 @@ export default function Inventory({ user }: Props) {
             <strong>{summary.total}</strong>
           </article>
           <article className={`inventory-summary__item${summary.low ? " inventory-summary__item--warn" : ""}`}>
-            <span>Tồn thấp</span>
+            <span>Dưới tối thiểu</span>
             <strong>{summary.low}</strong>
           </article>
           <article className="inventory-summary__item">
-            <span>Tồn khả dụng</span>
+            <span>Có thể xuất</span>
             <strong>{formatQty(summary.available)} kg</strong>
           </article>
           <article className="inventory-summary__item">
@@ -487,7 +507,7 @@ export default function Inventory({ user }: Props) {
                   </div>
                   <StatusBadge
                     status={row.low_stock ? "fail" : "pass"}
-                    label={row.low_stock ? "Tồn thấp" : "Đủ tồn"}
+                    label={stockStatusLabel(row.low_stock)}
                   />
                 </header>
                 <dl className="inventory-card__grid">

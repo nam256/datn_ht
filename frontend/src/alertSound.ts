@@ -1,3 +1,5 @@
+const SOUND_KEY = "oxeyns-alerts-sound";
+
 let audioCtx: AudioContext | null = null;
 let armed = false;
 
@@ -5,8 +7,25 @@ function hasLiveGesture(): boolean {
   return navigator.userActivation?.isActive === true;
 }
 
-/** Gọi từ click chuông: chỉ lúc đó Chrome mới cho tạo loa. */
-export function unlockAlertSound() {
+/** Mặc định bật. "off" trong localStorage thì chuông im. */
+export function isAlertSoundEnabled(): boolean {
+  try {
+    return localStorage.getItem(SOUND_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+export function setAlertSoundEnabled(on: boolean) {
+  try {
+    localStorage.setItem(SOUND_KEY, on ? "on" : "off");
+  } catch {
+    /* trình duyệt chặn storage thì chỉ áp dụng trong phiên hiện tại */
+  }
+}
+
+/** Gọi từ click: chỉ lúc đó Chrome mới cho tạo loa. */
+export async function unlockAlertSound() {
   armed = true;
   if (!hasLiveGesture()) return;
   const Ctor =
@@ -14,10 +33,17 @@ export function unlockAlertSound() {
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctor) return;
   if (!audioCtx) audioCtx = new Ctor();
-  if (audioCtx.state === "suspended") void audioCtx.resume().catch(() => undefined);
+  if (audioCtx.state === "suspended") {
+    try {
+      await audioCtx.resume();
+    } catch {
+      /* trình duyệt vẫn chặn loa */
+    }
+  }
 }
 
 export function pingAlert() {
+  if (!isAlertSoundEnabled()) return;
   if (!armed || !audioCtx || audioCtx.state !== "running") return;
 
   try {

@@ -13,6 +13,7 @@ import {
 import AlertBanner, { type AlertTone } from "../components/ui/AlertBanner";
 import EmptyState from "../components/ui/EmptyState";
 import PageHeader from "../components/ui/PageHeader";
+import Pagination from "../components/ui/Pagination";
 import StatusBadge from "../components/ui/StatusBadge";
 import { KET_QUA_CCP, LOAI_KIEM_NGHIEM, nhan } from "../labels";
 import { canWrite, roleHint } from "../roles";
@@ -34,10 +35,62 @@ const SPC_CASES = [
   { id: "5", label: "5 — Thấp hơn giới hạn dưới" },
 ] as const;
 
-const ANALYTE_LABEL: Record<"C14" | "tCA", string> = {
-  C14: "Chỉ số C14",
-  tCA: "Hàm lượng t-Cinnamic Aldehyde",
-};
+function lotLabel(row: Record<string, unknown>): string {
+  if (row.batch_no === "NVL-GC-001") return "Lô mẫu, không có trong kho";
+  if (row.batch_no) return shortRef(String(row.batch_no));
+  if (row.order_no) return `Mẻ ${shortRef(String(row.order_no))}`;
+  return "—";
+}
+
+function productLabel(row: Record<string, unknown>): string {
+  const name = row.material_name ? String(row.material_name) : "";
+  const code = row.material_code ? String(row.material_code) : "";
+  if (name && code) return `${name} · ${code}`;
+  return name || code || "—";
+}
+
+function liveVerdict(kind: "oil" | "product", raw: string): { title: string; detail: string } {
+  const value = parseMetric(raw);
+  if (value === null) {
+    return {
+      title: "Chưa nhập số",
+      detail: kind === "oil" ? "Điền chỉ số C14 của lô dầu quế." : "Điền hàm lượng % của thành phẩm hoặc mẻ.",
+    };
+  }
+  if (value === "bad" || value < 0) return { title: "Không lưu", detail: "Chỉ nhập số lớn hơn hoặc bằng 0." };
+  if (kind === "oil") {
+    if (value >= 13.02 && value <= 14.39) return { title: "Đạt", detail: "Chỉ số C14 nằm trong khoảng cho phép." };
+    return { title: "Không đạt", detail: "Vẫn lưu. Chỉ số C14 nằm ngoài khoảng cho phép." };
+  }
+  if (value > 99) return { title: "Đạt", detail: "Hàm lượng trên 99%." };
+  return { title: "Không đạt", detail: "Vẫn lưu. Hàm lượng không trên 99%." };
+}
+
+function parseMetric(raw: string): number | null | "bad" {
+  const text = raw.trim().replace(",", ".");
+  if (!text) return null;
+  const value = Number(text);
+  return Number.isFinite(value) ? value : "bad";
+}
+
+function manualEntryError(c14: string, tCa: string, materialCode: string, hasOrder: boolean): string | null {
+  const c14n = parseMetric(c14);
+  const tcan = parseMetric(tCa);
+  if (c14n === "bad") return "Chỉ số C14 phải là số.";
+  if (tcan === "bad") return "Hàm lượng % phải là số.";
+  if (typeof c14n === "number" && c14n < 0) return "Chỉ số C14 không được âm.";
+  if (typeof tcan === "number" && tcan < 0) return "Hàm lượng % không được âm.";
+  if (c14n !== null && tcan !== null) {
+    return "Chỉ điền một ô. Dầu quế điền chỉ số C14. Thành phẩm và mẻ điền hàm lượng %.";
+  }
+  const oil = materialCode.startsWith("NVL");
+  const product = materialCode.startsWith("TP") || materialCode.startsWith("BTP") || (!materialCode && hasOrder);
+  if (oil && c14n === null) return "Lô dầu quế: điền chỉ số C14, để trống hàm lượng %.";
+  if (product && tcan === null) return "Thành phẩm hoặc mẻ: điền hàm lượng %, để trống chỉ số C14.";
+  if (oil && tcan !== null) return "Lô dầu quế chỉ điền chỉ số C14.";
+  if (product && c14n !== null) return "Thành phẩm hoặc mẻ chỉ điền hàm lượng %.";
+  return null;
+}
 
 type SpcView = {
   status: "ok" | "insufficient_data";
@@ -152,7 +205,17 @@ function buildConclusions(view: SpcView): Conclusion[] {
   return items;
 }
 
-function SpcChart({ result, analyte }: { result: SpcView; analyte: string }) {
+function fileStamp(value: string) {
+  const match = value.match(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
+  return match ? match[0] : value;
+}
+
+function fileValue(value: number) {
+  return String(value);
+}
+
+function SpcChart({ result, analyteCode }: { result: SpcView; analyteCode: string }) {
+  const [active, setActive] = useState<number | null>(null);
   if (result.status !== "ok" || result.points.length === 0) return null;
   const values = result.points.map((point) => point.value);
   const controlValues = [result.lcl, result.ucl, result.mean].filter(
@@ -163,52 +226,95 @@ function SpcChart({ result, analyte }: { result: SpcView; analyte: string }) {
   const range = max - min || 1;
   const x = (index: number) =>
     42 + (index * 636) / Math.max(1, result.points.length - 1);
-  const y = (value: number) => 220 - ((value - min) / range) * 180;
+  const y = (value: number) => 210 - ((value - min) / range) * 168;
   const line = result.points.map((point, index) => `${x(index)},${y(point.value)}`).join(" ");
+  const showNumbers = result.points.length <= 16;
+  const useFileRows = showNumbers && result.points.every((item) => item.source_line);
+  const point = active == null ? null : result.points[active];
+  const tipLeft = point == null ? 0 : x(active ?? 0);
+  const tipAbove = point != null && y(point.value) > 88;
+  const rows = point == null
+    ? []
+    : [
+        ["batch_no", point.batch_no],
+        ["san_pham", point.product || "—"],
+        ["analyte", analyteCode],
+        ["value", fileValue(point.value)],
+        ["tested_at", fileStamp(point.tested_at)],
+        ["case", point.case || "—"],
+      ];
 
   return (
-    <svg className="spc-chart" viewBox="0 0 720 260" role="img" aria-labelledby="spc-chart-title">
-      <title id="spc-chart-title">Biểu đồ kiểm soát SPC cho {analyte}</title>
-      {[result.ucl, result.mean, result.lcl].map((value, index) =>
-        value == null ? null : (
-          <line
-            key={`${index}-${value}`}
-            x1="42"
-            x2="678"
-            y1={y(value)}
-            y2={y(value)}
-            className={index === 1 ? "spc-chart__mean" : "spc-chart__limit"}
-          />
-        ),
-      )}
-      <polyline points={line} className="spc-chart__series" />
-      {result.points.map((point, index) => (
-        <circle
-          key={`${point.tested_at}-${index}`}
-          cx={x(index)}
-          cy={y(point.value)}
-          r={point.out_of_control ? 5 : 3.5}
-          fill={point.out_of_control ? "var(--color-danger)" : "var(--color-ok)"}
+    <div className="spc-chart-wrap" onMouseLeave={() => setActive(null)}>
+      <svg className="spc-chart" viewBox="0 0 720 260" role="img" aria-labelledby="spc-chart-title">
+        <title id="spc-chart-title">Biểu đồ kiểm soát SPC cho {analyteCode}</title>
+        {[result.ucl, result.mean, result.lcl].map((value, index) =>
+          value == null ? null : (
+            <line
+              key={`${index}-${value}`}
+              x1="42"
+              x2="678"
+              y1={y(value)}
+              y2={y(value)}
+              className={index === 1 ? "spc-chart__mean" : "spc-chart__limit"}
+            />
+          ),
+        )}
+        <polyline points={line} className="spc-chart__series" />
+        {result.points.map((item, index) => (
+          <g key={`${item.tested_at}-${index}`} onMouseEnter={() => setActive(index)}>
+            <circle className="spc-chart__hit" cx={x(index)} cy={y(item.value)} r="14" />
+            <circle
+              cx={x(index)}
+              cy={y(item.value)}
+              r={active === index || item.out_of_control ? 5.5 : 3.5}
+              fill={item.out_of_control ? "var(--color-danger)" : "var(--color-ok)"}
+              stroke={active === index ? "var(--color-heading)" : "none"}
+              strokeWidth="2"
+            />
+            {showNumbers && (
+              <text x={x(index)} y="248" textAnchor="middle" className="spc-chart__label">
+                {useFileRows ? item.source_line : index + 1}
+              </text>
+            )}
+          </g>
+        ))}
+        {!showNumbers && (
+          <>
+            <text x="42" y="248" className="spc-chart__label">Cũ nhất</text>
+            <text x="678" y="248" textAnchor="end" className="spc-chart__label">Mới nhất</text>
+          </>
+        )}
+      </svg>
+      {useFileRows && <p className="spc-chart__caption">Số dưới mỗi chấm là dòng trong file Excel.</p>}
+      {point != null && active != null && (
+        <div
+          className={`spc-tip${tipAbove ? "" : " spc-tip--below"}${tipLeft > 480 ? " spc-tip--end" : ""}`}
+          style={{ left: `${(tipLeft / 720) * 100}%`, top: `${(y(point.value) / 260) * 100}%` }}
         >
-          <title>
-            {shortRef(point.batch_no)}: {point.value}
-          </title>
-        </circle>
-      ))}
-      <text x="42" y="247" className="spc-chart__label">Cũ nhất</text>
-      <text x="678" y="247" textAnchor="end" className="spc-chart__label">Mới nhất</text>
-    </svg>
+          <strong>{point.source_line ? `Dòng ${point.source_line}` : "Không có trong file"}</strong>
+          <dl>
+            {rows.map(([name, value]) => (
+              <div key={name}>
+                <dt>{name}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
+    </div>
   );
 }
 
 export default function Lab({ user }: Props) {
   const [tab, setTab] = useState<"manual" | "gc">("manual");
   const [tests, setTests] = useState<Record<string, unknown>[]>([]);
-  const [batches, setBatches] = useState<{ id: number; batch_no: string }[]>([]);
+  const [batches, setBatches] = useState<{ id: number; batch_no: string; material_code?: string; material_name?: string }[]>([]);
   const [orders, setOrders] = useState<{ id: number; order_no: string }[]>([]);
   const [batchId, setBatchId] = useState("");
   const [orderId, setOrderId] = useState("");
-  const [c14, setC14] = useState("13.5");
+  const [c14, setC14] = useState("");
   const [tCa, setTCa] = useState("");
   const [gcData, setGcData] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -219,12 +325,19 @@ export default function Lab({ user }: Props) {
   const [spcCase, setSpcCase] = useState("");
   const [spc, setSpc] = useState<SpcResult | null>(null);
   const [spcLoading, setSpcLoading] = useState(false);
+  const [resultPage, setResultPage] = useState(1);
   const allowed = canWrite(user, "lab");
   const canImport = ["lab", "admin"].includes(user.role);
 
   async function reload() {
-    const [t, b, o] = await Promise.all([getLabTests(), getBatches(), getProductionOrders()]);
-    setTests([...t].sort((a, b) => a.id - b.id));
+    const [t, b, o] = await Promise.all([getLabTests(), getBatches(true), getProductionOrders()]);
+    setTests(
+      [...t].sort((a, b) => {
+        const time = String(b.created_at).localeCompare(String(a.created_at));
+        if (time !== 0) return time;
+        return Number(b.id) - Number(a.id);
+      }),
+    );
     setBatches(sortByRef(b, (row) => row.batch_no, (row) => row.id));
     setOrders(sortByRef(o, (row) => row.order_no, (row) => row.id));
   }
@@ -257,14 +370,22 @@ export default function Lab({ user }: Props) {
       });
       return;
     }
+    const materialCode = batches.find((row) => String(row.id) === batchId)?.material_code ?? "";
+    const blocked = manualEntryError(c14, tCa, materialCode, Boolean(orderId));
+    if (blocked) {
+      setNotice({ tone: "warning", title: "Chưa lưu", text: blocked });
+      return;
+    }
+    const c14n = parseMetric(c14);
+    const tcan = parseMetric(tCa);
     try {
       await createLabTest({
         batch_id: batchId ? Number(batchId) : undefined,
         order_id: orderId ? Number(orderId) : undefined,
         test_type: "GC",
         gc_data: gcData || undefined,
-        c14: c14 ? Number(c14) : undefined,
-        t_ca_percent: tCa ? Number(tCa) : undefined,
+        c14: typeof c14n === "number" ? c14n : undefined,
+        t_ca_percent: typeof tcan === "number" ? tcan : undefined,
       });
       await reload();
       setNotice({
@@ -287,7 +408,13 @@ export default function Lab({ user }: Props) {
     setNotice(null);
     if (!file) return;
     if (file.name.toLowerCase().endsWith(".xlsx")) {
-      setPreview([`Tệp Excel: ${file.name}. Dữ liệu nằm ở sheet DuLieu.`]);
+      setPreview([
+        `Tệp Excel: ${file.name}.`,
+        "Sheet DuLieu: batch_no là số lô, san_pham là tên sản phẩm.",
+        "File mẫu: mọi dòng là lô NVL-GC-001, sản phẩm Tinh dầu quế (NVL-QUE).",
+        "C14 là chỉ số dầu quế. tCA là hàm lượng %. case là trường hợp 1–5 trên biểu đồ.",
+        "Sheet HuongDan giải thích từng cột.",
+      ]);
       return;
     }
     try {
@@ -318,11 +445,17 @@ export default function Lab({ user }: Props) {
           title: "Tệp đã được nhập",
           text: `Không tạo dữ liệu trùng. Tệp gốc có ${result.row_count} dòng.`,
         });
+      } else if (result.errors && result.errors.length > 0) {
+        setNotice({
+          tone: "warning",
+          title: `Đã nhập ${result.imported} dòng, ${result.errors.length} dòng không lưu`,
+          text: result.errors.slice(0, 4).join(" "),
+        });
       } else {
         setNotice({
           tone: "success",
           title: "Import GC thành công",
-          text: `Đã nhập nguyên tử ${result.imported} kết quả kiểm nghiệm.`,
+          text: `Đã nhập ${result.imported} kết quả kiểm nghiệm.`,
         });
       }
       await Promise.all([reload(), loadSpc()]);
@@ -353,37 +486,66 @@ export default function Lab({ user }: Props) {
     }
   }
 
-  const spcPoints = (spc?.points ?? []).filter((point) => !spcCase || point.case === spcCase);
+  const spcPoints = (spc?.points ?? []).filter((point) => {
+    if (point.source_line == null) return false;
+    return !spcCase || point.case === spcCase;
+  });
   const spcView = spc ? evaluateSpc(spcPoints) : null;
   const conclusions = spcView ? buildConclusions(spcView) : [];
-  const latestPoint = spcView && spcView.points.length > 0 ? spcView.points[spcView.points.length - 1] : null;
-  const latestError = spcView?.mean != null && latestPoint ? latestPoint.value - spcView.mean : null;
+  const materialCode = batches.find((row) => String(row.id) === batchId)?.material_code ?? "";
+  const metric: "oil" | "product" | null = orderId
+    ? "product"
+    : batchId
+      ? materialCode.startsWith("NVL")
+        ? "oil"
+        : "product"
+      : null;
+  const entryError = batchId || orderId ? manualEntryError(c14, tCa, materialCode, Boolean(orderId)) : null;
+  const verdict = metric
+    ? liveVerdict(metric, metric === "oil" ? c14 : tCa)
+    : { title: "Chưa chọn lô", detail: "Chọn lô bên trái và nhập một số. Ô này báo Đạt hay Không đạt trước khi bấm Lưu." };
+  const targetValue = batchId ? `b:${batchId}` : orderId ? `o:${orderId}` : "";
+  const oilBatches = batches.filter(
+    (row) => (row.material_code ?? "").startsWith("NVL") && row.batch_no !== "NVL-GC-001",
+  );
+  const productBatches = batches.filter((row) => {
+    const code = row.material_code ?? "";
+    return code.startsWith("TP") || code.startsWith("BTP");
+  });
+  const resultPageSize = 10;
+  const resultPages = Math.max(1, Math.ceil(tests.length / resultPageSize));
+  const resultPageSafe = Math.min(resultPage, resultPages);
+  const resultRows = tests.slice((resultPageSafe - 1) * resultPageSize, resultPageSafe * resultPageSize);
+
+  function chooseTarget(value: string) {
+    setNotice(null);
+    if (value.startsWith("b:")) {
+      const id = value.slice(2);
+      setBatchId(id);
+      setOrderId("");
+      const code = batches.find((row) => String(row.id) === id)?.material_code ?? "";
+      if (code.startsWith("NVL")) setTCa("");
+      else setC14("");
+      return;
+    }
+    if (value.startsWith("o:")) {
+      setOrderId(value.slice(2));
+      setBatchId("");
+      setC14("");
+      return;
+    }
+    setBatchId("");
+    setOrderId("");
+  }
 
   return (
     <div className="page-shell lab-page">
       <PageHeader
-        title="Phòng kiểm nghiệm"
-        description="Ghi nhận thủ công hoặc import CSV từ GC, đồng thời theo dõi giới hạn kiểm soát SPC."
+        title="Kiểm nghiệm"
+        description="Một lô thì nhập một số. Nhiều số từ máy thì đưa file vào."
       />
 
-      <div className="ops-summary">
-        <div className="ops-summary__item">
-          <span>Số kết quả</span>
-          <strong>{tests.length}</strong>
-        </div>
-        <div className="ops-summary__item">
-          <span>Tab hiện tại</span>
-          <strong>{tab === "manual" ? "Nhập thủ công" : "Import GC & SPC"}</strong>
-        </div>
-        {tab === "gc" && (
-          <div className="ops-summary__item">
-            <span>Chỉ tiêu SPC</span>
-            <strong>{analyte}</strong>
-          </div>
-        )}
-      </div>
-
-      <div className="page-tabs" role="tablist" aria-label="Chức năng phòng kiểm nghiệm">
+      <div className="page-tabs" role="tablist" aria-label="Cách nhập kết quả">
         <button
           type="button"
           role="tab"
@@ -391,7 +553,7 @@ export default function Lab({ user }: Props) {
           className={tab === "manual" ? "active" : ""}
           onClick={() => setTab("manual")}
         >
-          Nhập thủ công
+          Kiểm một lô
         </button>
         <button
           type="button"
@@ -400,7 +562,7 @@ export default function Lab({ user }: Props) {
           className={tab === "gc" ? "active" : ""}
           onClick={() => setTab("gc")}
         >
-          Import GC & SPC
+          Đưa file từ máy
         </button>
       </div>
 
@@ -420,104 +582,101 @@ export default function Lab({ user }: Props) {
           {allowed && (
             <div className="lab-create">
               <section className="card form-panel wide lab-form">
-                <header className="ops-form-head">
-                  <div>
-                    <h2>Nhập kết quả sắc ký khí</h2>
-                    <p>Ghi nhận điểm kiểm soát 1 theo lô hàng hoặc mẻ sản xuất.</p>
-                  </div>
-                </header>
+                <h2>Nhập một lô</h2>
                 <form className="form" onSubmit={handleSubmit}>
-                  <div className="form-grid lab-form__grid">
-                    <label>
-                      Lô hàng
-                      <select value={batchId} onChange={(e) => setBatchId(e.target.value)}>
-                        <option value="">— Tùy chọn —</option>
-                        {batches.map((b) => (
-                          <option key={b.id} value={b.id}>
-                            {shortRef(b.batch_no)}
+                  <label>
+                    Lô hoặc mẻ
+                    <select value={targetValue} onChange={(event) => chooseTarget(event.target.value)}>
+                      <option value="">Chọn</option>
+                      <optgroup label="Dầu quế">
+                        {oilBatches.map((row) => (
+                          <option key={row.id} value={`b:${row.id}`}>
+                            {shortRef(row.batch_no)} · {row.material_name || row.material_code}
                           </option>
                         ))}
-                      </select>
-                    </label>
-                    <label>
-                      Mẻ sản xuất
-                      <select value={orderId} onChange={(e) => setOrderId(e.target.value)}>
-                        <option value="">— Tùy chọn —</option>
-                        {orders.map((o) => (
-                          <option key={o.id} value={o.id}>
-                            {shortRef(o.order_no)}
+                      </optgroup>
+                      <optgroup label="Thành phẩm">
+                        {productBatches.map((row) => (
+                          <option key={row.id} value={`b:${row.id}`}>
+                            {shortRef(row.batch_no)} · {row.material_name || row.material_code}
                           </option>
                         ))}
-                      </select>
+                      </optgroup>
+                      <optgroup label="Mẻ sản xuất">
+                        {orders.map((row) => (
+                          <option key={`o-${row.id}`} value={`o:${row.id}`}>
+                            Mẻ {shortRef(row.order_no)}
+                          </option>
+                        ))}
+                      </optgroup>
+                    </select>
+                  </label>
+                  <div className="lab-metrics">
+                    <label>
+                      Chỉ số C14
+                      <input
+                        value={c14}
+                        onChange={(event) => setC14(event.target.value)}
+                        inputMode="decimal"
+                        placeholder="13,5"
+                      />
+                      <span className="lab-rule">Đạt nếu từ 13,02 đến 14,39.</span>
                     </label>
                     <label>
-                      Chỉ số C14 — điểm kiểm soát 1 (dpm/gC)
-                      <input value={c14} onChange={(e) => setC14(e.target.value)} type="number" step="0.01" />
+                      Hàm lượng %
+                      <input
+                        value={tCa}
+                        onChange={(event) => setTCa(event.target.value)}
+                        inputMode="decimal"
+                        placeholder="99,5"
+                      />
+                      <span className="lab-rule">Đạt nếu lớn hơn 99.</span>
                     </label>
-                    <label>
-                      Hàm lượng thành phần chính (%)
-                      <input value={tCa} onChange={(e) => setTCa(e.target.value)} type="number" step="0.01" />
-                    </label>
-                    <label className="full">
-                      Dữ liệu sắc ký khí
-                      <textarea value={gcData} onChange={(e) => setGcData(e.target.value)} rows={3} />
-                    </label>
-                    <div className="full form-actions">
-                      <button type="submit">Lưu kết quả</button>
-                    </div>
                   </div>
+                  <details className="lab-note">
+                    <summary>Ghi chú, không bắt buộc</summary>
+                    <textarea
+                      value={gcData}
+                      onChange={(event) => setGcData(event.target.value)}
+                      rows={2}
+                      placeholder="Ví dụ: pic chính 13,5"
+                    />
+                  </details>
+                  <div className="form-actions">
+                    <button type="submit">Lưu</button>
+                  </div>
+                  {entryError && <p className="lab-rule">{entryError}</p>}
                 </form>
               </section>
 
               <aside className="lab-create__side">
-                <section className="card ops-preview">
-                  <h3>Điểm kiểm soát 1</h3>
-                  <dl className="ops-preview__grid">
-                    <div>
-                      <dt>Đối tượng</dt>
-                      <dd>
-                        <strong>
-                          {batchId
-                            ? shortRef(batches.find((b) => String(b.id) === batchId)?.batch_no) || "Lô đã chọn"
-                            : orderId
-                              ? shortRef(orders.find((o) => String(o.id) === orderId)?.order_no) || "Mẻ đã chọn"
-                              : "Chưa chọn"}
-                        </strong>
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Chỉ số C14</dt>
-                      <dd>{c14 ? `${c14} dpm/gC` : "—"}</dd>
-                    </div>
-                    <div>
-                      <dt>Thành phần chính</dt>
-                      <dd>{tCa ? `${tCa} %` : "—"}</dd>
-                    </div>
-                  </dl>
+                <section className={`card lab-verdict lab-verdict--${verdict.title === "Đạt" ? "ok" : verdict.title === "Không đạt" ? "bad" : "wait"}`}>
+                  <span>Kết quả khi bấm Lưu</span>
+                  <strong>{verdict.title}</strong>
+                  <p>{verdict.detail}</p>
                 </section>
-                <details className="card ops-tips" open>
-                  <summary>Lưu ý vận hành</summary>
-                  <ul>
-                    <li>Chọn <strong>lô hàng</strong> hoặc <strong>mẻ sản xuất</strong> trước khi lưu.</li>
-                    <li>Chỉ số C14 dùng cho điểm kiểm soát 1 trên nguyên liệu.</li>
-                    <li>Kết quả đạt mới được gửi Bộ phận an toàn thực phẩm phê duyệt.</li>
-                  </ul>
-                </details>
               </aside>
             </div>
           )}
 
           <section className="card lab-results">
-            <header className="ops-form-head">
-              <div>
-                <h2>Kết quả kiểm nghiệm</h2>
-                <p>Danh sách kết quả kiểm nghiệm thủ công và điểm kiểm soát 1 gần đây.</p>
-              </div>
+            <header className="lab-results__head">
+              <h2>Kết quả kiểm nghiệm</h2>
+              <Pagination
+                page={resultPageSafe}
+                pages={resultPages}
+                total={tests.length}
+                pageSize={resultPageSize}
+                onPageChange={setResultPage}
+                label="kết quả"
+              />
             </header>
             <div className="table-wrap">
               <table className="table">
                 <thead>
                   <tr>
+                    <th>Lô</th>
+                    <th>Sản phẩm</th>
                     <th>Loại kiểm nghiệm</th>
                     <th>Chỉ số C14</th>
                     <th>Hàm lượng (%)</th>
@@ -526,8 +685,10 @@ export default function Lab({ user }: Props) {
                   </tr>
                 </thead>
                 <tbody>
-                  {tests.map((t) => (
+                  {resultRows.map((t) => (
                     <tr key={String(t.id)}>
+                      <td>{lotLabel(t)}</td>
+                      <td>{productLabel(t)}</td>
                       <td>{nhan(LOAI_KIEM_NGHIEM, String(t.test_type))}</td>
                       <td>{t.c14 != null ? String(t.c14) : "—"}</td>
                       <td>{t.t_ca_percent != null ? String(t.t_ca_percent) : "—"}</td>
@@ -541,13 +702,17 @@ export default function Lab({ user }: Props) {
               </table>
             </div>
             <ul className="ops-card-list lab-result-cards">
-              {tests.map((t) => (
+              {resultRows.map((t) => (
                 <li key={String(t.id)} className="ops-data-card">
                   <div className="ops-data-card__head">
-                    <strong>{nhan(LOAI_KIEM_NGHIEM, String(t.test_type))}</strong>
+                    <strong>{lotLabel(t)} · {productLabel(t)}</strong>
                     <StatusBadge status={String(t.result_status)} label={nhan(KET_QUA_CCP, String(t.result_status))} />
                   </div>
                   <dl className="ops-data-card__grid">
+                    <div>
+                      <dt>Loại</dt>
+                      <dd>{nhan(LOAI_KIEM_NGHIEM, String(t.test_type))}</dd>
+                    </div>
                     <div>
                       <dt>Chỉ số C14</dt>
                       <dd>{t.c14 != null ? String(t.c14) : "—"}</dd>
@@ -571,14 +736,36 @@ export default function Lab({ user }: Props) {
       {tab === "gc" && (
         <div className="lab-gc-grid">
           <section className="card">
-            <h2 className="section-title">Import tệp GC</h2>
-            <p className="section-description">
-              CSV hoặc Excel, tối đa 1 MB/1.000 dòng. Cột: batch_no, analyte, value, unit, tested_at và case tùy chọn.
-              File mẫu gồm 5 trường hợp giám sát cho Chỉ số C14 và hàm lượng t-CA. Lô <code>NVL-GC-001</code> được tạo khi import nếu chưa có.
-            </p>
+            <h2 className="section-title">Đưa nhiều số từ file</h2>
+            <p className="section-description">Mỗi dòng trong file là một lần đo của một lô.</p>
+            <table className="table lab-example">
+              <thead>
+                <tr>
+                  <th>Lô</th>
+                  <th>Sản phẩm</th>
+                  <th>Chỉ tiêu</th>
+                  <th>Số</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>NVL-GC-001</td>
+                  <td>Tinh dầu quế</td>
+                  <td>C14</td>
+                  <td>13,50</td>
+                </tr>
+                <tr>
+                  <td>NVL-GC-001</td>
+                  <td>Tinh dầu quế</td>
+                  <td>Hàm lượng</td>
+                  <td>99,70</td>
+                </tr>
+              </tbody>
+            </table>
+            <p className="lab-rule">File mẫu là 120 dòng của đúng lô này, để vẽ biểu đồ. Không phải danh sách nhiều sản phẩm.</p>
             <p>
               <a href="/samples/gc-giam-sat-mau.xlsx" download="gc-giam-sat-mau.xlsx">
-                Tải file Excel mẫu (5 trường hợp)
+                Tải file mẫu
               </a>
             </p>
             {canImport ? (
@@ -615,15 +802,15 @@ export default function Lab({ user }: Props) {
           <section className="card spc-panel">
             <div className="spc-panel__header">
               <div>
-                <h2 className="section-title">Biểu đồ kiểm soát SPC</h2>
-                <p className="section-description">Giới hạn kiểm soát = trung bình ± 3σ.</p>
+                <h2 className="section-title">Biểu đồ nhiều lần đo</h2>
+                <p className="section-description">Điểm ngoài hai đường là quá trình lệch. Không đổi Đạt hay Không đạt của lô.</p>
               </div>
               <div className="spc-panel__filters">
                 <label>
                   Chỉ tiêu
                   <select value={analyte} onChange={(event) => setAnalyte(event.target.value as "C14" | "tCA")}>
-                    <option value="C14">C14</option>
-                    <option value="tCA">t-CA</option>
+                    <option value="C14">Chỉ số dầu quế</option>
+                    <option value="tCA">Hàm lượng %</option>
                   </select>
                 </label>
                 <label>
@@ -643,20 +830,18 @@ export default function Lab({ user }: Props) {
             ) : !spcView || spcView.status !== "ok" ? (
               <EmptyState
                 title="Chưa đủ dữ liệu SPC"
-                description={`Cần ít nhất 10 điểm cho ${ANALYTE_LABEL[analyte]}${spcCase ? ` ở trường hợp ${spcCase}` : ""}; hiện có ${spcView?.points.length ?? 0} điểm.`}
+                description={`Cần ít nhất 10 điểm. Hiện có ${spcView?.points.length ?? 0}.`}
                 action={<button type="button" onClick={() => void loadSpc()}>Tải lại</button>}
               />
             ) : (
               <>
                 <div className="spc-metrics">
-                  <div><span>Trung bình (CL)</span><strong>{formatMetric(spcView.mean)}</strong></div>
-                  <div><span>Độ lệch chuẩn</span><strong>{formatMetric(spcView.stdDev)}</strong></div>
-                  <div><span>UCL</span><strong>{formatMetric(spcView.ucl)}</strong></div>
-                  <div><span>LCL</span><strong>{formatMetric(spcView.lcl)}</strong></div>
+                  <div><span>Trung bình</span><strong>{formatMetric(spcView.mean)}</strong></div>
+                  <div><span>Giới hạn trên</span><strong>{formatMetric(spcView.ucl)}</strong></div>
+                  <div><span>Giới hạn dưới</span><strong>{formatMetric(spcView.lcl)}</strong></div>
                 </div>
-                <SpcChart result={spcView} analyte={ANALYTE_LABEL[analyte]} />
-                <section className="spc-notes" aria-label="Nhận xét và kết luận">
-                  <h3>Nhận xét và kết luận</h3>
+                <SpcChart result={spcView} analyteCode={analyte} />
+                <section className="spc-notes" aria-label="Nhận xét">
                   <div className="spc-conclusion">
                     {conclusions.map((item) => (
                       <AlertBanner key={item.title} tone={item.tone} title={item.title}>
@@ -664,35 +849,6 @@ export default function Lab({ user }: Props) {
                       </AlertBanner>
                     ))}
                   </div>
-                </section>
-                <section className="spc-explain">
-                  <h3>Giải thích sai số và giới hạn kiểm soát</h3>
-                  <ul>
-                    <li>
-                      <strong>Sai số:</strong> mức chênh lệch giữa giá trị đo được và giá trị trung bình của các mẫu.
-                      {latestPoint && latestError != null
-                        ? ` Điểm mới nhất ${formatMetric(latestPoint.value)} lệch ${latestError > 0 ? "+" : ""}${formatMetric(latestError)} so với trung bình ${formatMetric(spcView.mean)}.`
-                        : ""}
-                    </li>
-                    <li>
-                      <strong>Đường trung tâm (CL):</strong> giá trị trung bình, hiện là {formatMetric(spcView.mean)}.
-                    </li>
-                    <li>
-                      <strong>Giới hạn trên (UCL):</strong> trung bình + 3σ = {formatMetric(spcView.ucl)}.
-                    </li>
-                    <li>
-                      <strong>Giới hạn dưới (LCL):</strong> trung bình − 3σ = {formatMetric(spcView.lcl)}.
-                    </li>
-                    <li>
-                      <strong>Nằm trong khoảng:</strong> giá trị nằm giữa UCL và LCL.
-                    </li>
-                    <li>
-                      <strong>Vượt khoảng:</strong> giá trị lớn hơn UCL hoặc nhỏ hơn LCL, cần kiểm tra bất thường.
-                    </li>
-                  </ul>
-                  <p className="spc-footnote">
-                    Vượt giới hạn kiểm soát SPC không đồng nghĩa ngay với việc sản phẩm không đạt tiêu chuẩn chất lượng.
-                  </p>
                 </section>
               </>
             )}

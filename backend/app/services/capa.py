@@ -16,7 +16,7 @@ from app.models import (
     UserRole,
 )
 from app.core.timezone import utc_now
-from app.services.audit import log_action
+from app.services.audit import log_action, short_ref
 
 
 ALLOWED_TRANSITIONS = {
@@ -31,6 +31,44 @@ def _status_value(status: CapaStatus | str) -> CapaStatus:
     return status if isinstance(status, CapaStatus) else CapaStatus(status)
 
 
+def lab_source_label(source: LabTest) -> str:
+    if source.batch is not None and source.batch.batch_no == "NVL-GC-001":
+        place = "Lô mẫu"
+    elif source.batch is not None:
+        place = short_ref(source.batch.batch_no)
+    elif source.order is not None:
+        place = f"Mẻ {short_ref(source.order.order_no)}"
+    else:
+        place = "Kiểm nghiệm"
+    if source.c14 is not None:
+        return f"{place} · chỉ số C14 {float(source.c14):g}"
+    if source.t_ca_percent is not None:
+        return f"{place} · hàm lượng {float(source.t_ca_percent):g}%"
+    return place
+
+
+def describe_capa_source(db: Session, source_type: str | None, source_id: int | None) -> str:
+    kind = source_type or ""
+    if kind == "lab_test" and source_id:
+        source = db.query(LabTest).filter(LabTest.id == source_id).first()
+        if source:
+            return lab_source_label(source)
+        return "Kiểm nghiệm"
+    if kind == "operation_record" and source_id:
+        source = db.query(OperationRecord).filter(OperationRecord.id == source_id).first()
+        if source is not None and source.order is not None:
+            return f"Mẻ {short_ref(source.order.order_no)}"
+        return "Mẻ sản xuất"
+    if kind in {"stock_batch", "quality_rejection"} and source_id:
+        batch = db.query(StockBatch).filter(StockBatch.id == source_id).first()
+        if batch:
+            return short_ref(batch.batch_no)
+        return "Lô"
+    if kind in {"inventory", "system"}:
+        return "Tồn kho"
+    return "Khác"
+
+
 def _source_details(
     db: Session,
     source_type: str,
@@ -42,9 +80,10 @@ def _source_details(
             raise HTTPException(status_code=404, detail="Không tìm thấy kết quả kiểm nghiệm")
         if source.result_status != CCPStatus.fail:
             raise HTTPException(status_code=400, detail="Chỉ kết quả kiểm nghiệm không đạt mới tạo CAPA")
+        label = lab_source_label(source)
         return (
-            f"Khắc phục kiểm nghiệm #{source.id}",
-            f"Kết quả {source.test_type} không đạt yêu cầu CCP",
+            f"Khắc phục {label}",
+            f"{label} không đạt",
             source.created_by_id,
         )
     if source_type == "operation_record":
@@ -53,9 +92,10 @@ def _source_details(
             raise HTTPException(status_code=404, detail="Không tìm thấy bản ghi vận hành")
         if source.ccp2_status != CCPStatus.fail:
             raise HTTPException(status_code=400, detail="Chỉ bản ghi CCP2 không đạt mới tạo CAPA")
+        order_no = short_ref(source.order.order_no) if source.order is not None else f"mẻ {source.order_id}"
         return (
-            f"Khắc phục điểm kiểm soát 2 — mẻ #{source.order_id}",
-            f"Bản ghi vận hành #{source.id} không đạt điểm kiểm soát 2",
+            f"Khắc phục mẻ {order_no}",
+            f"Mẻ {order_no} không đạt nhiệt độ hoặc hàm lượng",
             source.created_by_id,
         )
     if source_type == "stock_batch":

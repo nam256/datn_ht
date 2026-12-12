@@ -1,12 +1,13 @@
+import math
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.security import get_current_user, require_roles
 from app.database import get_db
-from app.models import CCPStatus, LabTest, ProductionOrder, StockBatch, User, UserRole
+from app.models import CCPStatus, LabTest, MaterialType, ProductionOrder, StockBatch, User, UserRole
 from app.schemas import (
     GcImportResultOut,
     LabTestCreate,
@@ -16,12 +17,14 @@ from app.schemas import (
 )
 from app.services.audit import log_action
 from app.services.capa import create_capa_for_failure
-from app.services.ccp import evaluate_ccp1, evaluate_ccp2
+from app.services.ccp import evaluate_ccp1, evaluate_lab_tca
 from app.services.gc_import import (
     MAX_FILE_SIZE,
     GcImportValidationError,
     case_from_gc_data,
     import_gc_csv,
+    product_from_gc_data,
+    source_line_from_gc_data,
 )
 from app.services.spc import calculate_spc
 
@@ -29,23 +32,76 @@ router = APIRouter(prefix="/lab", tags=["lab"])
 GC_SUFFIXES = {".csv", ".xlsx"}
 
 
+def _point_product(test: LabTest) -> str | None:
+    stored = product_from_gc_data(test.gc_data)
+    if stored:
+        return stored
+    material = test.batch.material if test.batch is not None else None
+    if material is None:
+        return None
+    if material.name and material.code:
+        return f"{material.name} ({material.code})"
+    return material.name or material.code
+
+
+def _reject_manual_metrics(data: LabTestCreate, batch: StockBatch | None) -> str | None:
+    if data.c14 is not None and (not math.isfinite(data.c14) or data.c14 < 0):
+        return "C14 không được âm."
+    if data.t_ca_percent is not None and (
+        not math.isfinite(data.t_ca_percent) or data.t_ca_percent < 0
+    ):
+        return "Hàm lượng % không được âm."
+    if data.c14 is not None and data.t_ca_percent is not None:
+        return (
+            "Chỉ nhập một chỉ tiêu. Dầu quế nhập C14. "
+            "Thành phẩm, thành phẩm thô hoặc mẻ nhập hàm lượng %."
+        )
+    expects_c14 = batch is not None and batch.material.type == MaterialType.NVL
+    if expects_c14:
+        if data.c14 is None:
+            return "Lô dầu quế phải nhập C14. Không nhập hàm lượng %."
+        return None
+    if data.t_ca_percent is None:
+        return "Thành phẩm, thành phẩm thô hoặc mẻ phải nhập hàm lượng %. Không nhập C14."
+    return None
+
+
+def _test_out(test: LabTest) -> LabTestOut:
+    batch = test.batch
+    order = test.order
+    material = batch.material if batch is not None else None
+    if material is None and order is not None:
+        material = order.product
+    return LabTestOut(
+        id=test.id,
+        order_id=test.order_id,
+        batch_id=test.batch_id,
+        batch_no=batch.batch_no if batch is not None else None,
+        order_no=order.order_no if order is not None else None,
+        material_code=material.code if material is not None else None,
+        material_name=material.name if material is not None else None,
+        test_type=test.test_type,
+        gc_data=test.gc_data,
+        c14=float(test.c14) if test.c14 else None,
+        t_ca_percent=float(test.t_ca_percent) if test.t_ca_percent else None,
+        result_status=test.result_status,
+        created_at=test.created_at.isoformat(),
+    )
+
+
 @router.get("/tests", response_model=list[LabTestOut])
 def list_tests(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
-    tests = db.query(LabTest).order_by(LabTest.created_at.desc()).limit(100).all()
-    return [
-        LabTestOut(
-            id=t.id,
-            order_id=t.order_id,
-            batch_id=t.batch_id,
-            test_type=t.test_type,
-            gc_data=t.gc_data,
-            c14=float(t.c14) if t.c14 else None,
-            t_ca_percent=float(t.t_ca_percent) if t.t_ca_percent else None,
-            result_status=t.result_status,
-            created_at=t.created_at.isoformat(),
+    tests = (
+        db.query(LabTest)
+        .options(
+            joinedload(LabTest.batch).joinedload(StockBatch.material),
+            joinedload(LabTest.order).joinedload(ProductionOrder.product),
         )
-        for t in tests
-    ]
+        .order_by(LabTest.created_at.desc())
+        .limit(100)
+        .all()
+    )
+    return [_test_out(test) for test in tests]
 
 
 @router.post("/gc-import", response_model=GcImportResultOut)
@@ -77,8 +133,12 @@ async def gc_import(
                 user,
                 "GC_IMPORT",
                 "gc_import",
-                result.sha256,
-                f"Nhập {result.imported} kết quả GC từ {file.filename or 'gc.csv'}",
+                result.sha256[:12],
+                (
+                    f"Nhập {result.imported} kết quả GC từ {file.filename or 'gc.csv'}"
+                    + (f", bỏ {len(result.errors)} dòng lỗi" if result.errors else "")
+                    + f" — {result.sha256}"
+                ),
             )
             db.commit()
         return GcImportResultOut(
@@ -86,6 +146,7 @@ async def gc_import(
             duplicate=result.duplicate,
             sha256=result.sha256,
             row_count=result.row_count,
+            errors=result.errors,
         )
     except GcImportValidationError as exc:
         db.rollback()
@@ -121,6 +182,7 @@ def get_spc(
     records = (
         db.query(LabTest, StockBatch.batch_no)
         .outerjoin(StockBatch, StockBatch.id == LabTest.batch_id)
+        .options(joinedload(LabTest.batch).joinedload(StockBatch.material))
         .filter(value_column.isnot(None))
         .order_by(LabTest.created_at.desc(), LabTest.id.desc())
         .limit(limit)
@@ -139,6 +201,8 @@ def get_spc(
             batch_no=batch_no or "—",
             out_of_control=point.out_of_control,
             case=case_from_gc_data(test.gc_data),
+            source_line=source_line_from_gc_data(test.gc_data),
+            product=_point_product(test),
         )
         for point, (test, batch_no) in zip(result.points, records)
     ]
@@ -173,17 +237,21 @@ def create_test(
         if not batch:
             raise HTTPException(status_code=404, detail="Không tìm thấy lô")
 
+    rejected = _reject_manual_metrics(data, batch)
+    if rejected:
+        raise HTTPException(status_code=400, detail=rejected)
+
     if data.c14 is not None:
         status = CCPStatus(evaluate_ccp1(data.c14))
-    elif data.t_ca_percent is not None:
-        status = CCPStatus(evaluate_ccp2(None, data.t_ca_percent))
+        test_type = "C14"
     else:
-        status = CCPStatus.pending
+        status = CCPStatus(evaluate_lab_tca(data.t_ca_percent))
+        test_type = "tCA"
 
     test = LabTest(
         order_id=data.order_id,
         batch_id=data.batch_id,
-        test_type=data.test_type,
+        test_type=test_type,
         gc_data=data.gc_data,
         c14=data.c14,
         t_ca_percent=data.t_ca_percent,
@@ -216,7 +284,7 @@ def create_test(
         order = db.query(ProductionOrder).filter(ProductionOrder.id == data.order_id).first()
         if order:
             desc_parts.append(f"mẻ {order.order_no}")
-    test_label = {"GC": "Sắc ký khí", "C14": "Hàm lượng C14"}.get(data.test_type, data.test_type)
+    test_label = {"C14": "Hàm lượng C14", "tCA": "Hàm lượng t-CA"}.get(test_type, test_type)
     log_action(
         db,
         user,
@@ -227,14 +295,4 @@ def create_test(
     )
     db.commit()
     db.refresh(test)
-    return LabTestOut(
-        id=test.id,
-        order_id=test.order_id,
-        batch_id=test.batch_id,
-        test_type=test.test_type,
-        gc_data=test.gc_data,
-        c14=float(test.c14) if test.c14 else None,
-        t_ca_percent=float(test.t_ca_percent) if test.t_ca_percent else None,
-        result_status=test.result_status,
-        created_at=test.created_at.isoformat(),
-    )
+    return _test_out(test)

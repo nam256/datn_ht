@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.models import CCPStatus, GcImport, LabTest, Material, StockBatch, Warehouse
 from app.services.capa import create_capa_for_failure
-from app.services.ccp import evaluate_ccp1, evaluate_ccp2
+from app.services.ccp import evaluate_ccp1, evaluate_lab_tca
 
 MAX_FILE_SIZE = 1024 * 1024
 MAX_ROWS = 1000
@@ -35,6 +35,7 @@ class ParsedGcRow:
     value: float
     tested_at: datetime | None
     case: str | None = None
+    san_pham: str | None = None
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,7 @@ class GcImportResult:
     duplicate: bool
     sha256: str
     row_count: int
+    errors: list[str]
 
 
 def import_gc_csv(
@@ -65,11 +67,23 @@ def import_gc_csv(
             duplicate=True,
             sha256=digest,
             row_count=existing.row_count,
+            errors=[],
         )
 
-    rows = _parse_and_validate(db, content, filename)
+    rows, row_errors = _parse_and_validate(db, content, filename)
+    fresh = [row for row in rows if not _already_imported(db, row)]
+    if not fresh:
+        if row_errors:
+            raise GcImportValidationError(row_errors)
+        return GcImportResult(
+            imported=0,
+            duplicate=True,
+            sha256=digest,
+            row_count=0,
+            errors=[],
+        )
     tests: list[tuple[LabTest, ParsedGcRow]] = []
-    for row in rows:
+    for row in fresh:
         if row.analyte == "C14":
             status = CCPStatus(evaluate_ccp1(row.value))
             test = LabTest(
@@ -84,7 +98,7 @@ def import_gc_csv(
             row.batch.ccp1_c14 = row.value
             row.batch.ccp1_status = status
         else:
-            status = CCPStatus(evaluate_ccp2(None, row.value))
+            status = CCPStatus(evaluate_lab_tca(row.value))
             test = LabTest(
                 order_id=row.batch.source_order_id,
                 batch_id=row.batch.id,
@@ -112,35 +126,58 @@ def import_gc_csv(
         GcImport(
             filename=(filename or "gc.csv")[-255:],
             sha256=digest,
-            row_count=len(rows),
+            row_count=len(fresh),
             imported_by_id=imported_by_id,
         )
     )
     db.flush()
     return GcImportResult(
-        imported=len(rows),
+        imported=len(fresh),
         duplicate=False,
         sha256=digest,
-        row_count=len(rows),
+        row_count=len(fresh),
+        errors=row_errors,
     )
 
 
-def case_from_gc_data(gc_data: str | None) -> str | None:
+def _gc_payload(gc_data: str | None) -> dict:
     if not gc_data:
-        return None
+        return {}
     try:
         payload = json.loads(gc_data)
     except json.JSONDecodeError:
-        return None
-    if not isinstance(payload, dict):
-        return None
-    case = payload.get("case")
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def case_from_gc_data(gc_data: str | None) -> str | None:
+    case = _gc_payload(gc_data).get("case")
     if case is None or case == "":
         return None
     return str(case)
 
 
-def _parse_and_validate(db: Session, content: bytes, filename: str = "") -> list[ParsedGcRow]:
+def source_line_from_gc_data(gc_data: str | None) -> int | None:
+    line = _gc_payload(gc_data).get("line")
+    if isinstance(line, bool):
+        return None
+    if isinstance(line, int):
+        return line
+    if isinstance(line, str) and line.isdigit():
+        return int(line)
+    return None
+
+
+def product_from_gc_data(gc_data: str | None) -> str | None:
+    product = _gc_payload(gc_data).get("san_pham")
+    if isinstance(product, str) and product.strip():
+        return product.strip()
+    return None
+
+
+def _parse_and_validate(
+    db: Session, content: bytes, filename: str = ""
+) -> tuple[list[ParsedGcRow], list[str]]:
     text = _content_to_text(content, filename)
 
     reader = csv.DictReader(io.StringIO(text, newline=""))
@@ -152,24 +189,18 @@ def _parse_and_validate(db: Session, content: bytes, filename: str = "") -> list
     if len(header_set) != len(normalized_headers):
         raise GcImportValidationError(["Tiêu đề CSV có cột bị trùng."])
     missing = REQUIRED_COLUMNS - header_set
-    unknown = header_set - REQUIRED_COLUMNS - OPTIONAL_COLUMNS
-    if missing or unknown:
-        errors = []
-        if missing:
-            errors.append(f"Thiếu cột bắt buộc: {', '.join(sorted(missing))}.")
-        if unknown:
-            errors.append(f"Cột không được hỗ trợ: {', '.join(sorted(unknown))}.")
-        raise GcImportValidationError(errors)
+    if missing:
+        raise GcImportValidationError([f"Thiếu cột bắt buộc: {', '.join(sorted(missing))}."])
     reader.fieldnames = normalized_headers
 
     raw_rows: list[tuple[int, dict[str, str | None]]] = []
     for item in reader:
         if item.get(None):
-            raw_rows.append((reader.line_num, item))
+            raw_rows.append((_source_line(item, reader.line_num), item))
             continue
-        if not any((value or "").strip() for value in item.values()):
+        if not any((value or "").strip() for key, value in item.items() if key != "_excel_row"):
             continue
-        raw_rows.append((reader.line_num, item))
+        raw_rows.append((_source_line(item, reader.line_num), item))
         if len(raw_rows) > MAX_ROWS:
             raise GcImportValidationError(["Tệp vượt quá giới hạn 1.000 dòng dữ liệu."])
 
@@ -200,6 +231,7 @@ def _parse_and_validate(db: Session, content: bytes, filename: str = "") -> list
         value_text = (item.get("value") or "").strip()
         tested_at_text = (item.get("tested_at") or "").strip()
         case_text = (item.get("case") or "").strip()
+        san_pham = (item.get("san_pham") or "").strip() or None
         case = None
         if case_text:
             if case_text not in ALLOWED_CASES:
@@ -224,6 +256,9 @@ def _parse_and_validate(db: Session, content: bytes, filename: str = "") -> list
         except ValueError:
             value = 0.0
             row_errors.append("value phải là số hữu hạn")
+        else:
+            if value < 0:
+                row_errors.append("value không được âm")
 
         tested_at = None
         if tested_at_text:
@@ -245,12 +280,29 @@ def _parse_and_validate(db: Session, content: bytes, filename: str = "") -> list
                     value=value,
                     tested_at=tested_at,
                     case=case,
+                    san_pham=san_pham,
                 )
             )
 
-    if errors:
-        raise GcImportValidationError(errors)
-    return parsed
+    return parsed, errors
+
+
+def _already_imported(db: Session, row: ParsedGcRow) -> bool:
+    if row.tested_at is None:
+        return False
+    column = LabTest.c14 if row.analyte == "C14" else LabTest.t_ca_percent
+    found = (
+        db.query(LabTest)
+        .filter(
+            LabTest.batch_id == row.batch.id,
+            LabTest.test_type == row.analyte,
+            LabTest.created_at == row.tested_at,
+            column.isnot(None),
+        )
+        .all()
+    )
+    field = "c14" if row.analyte == "C14" else "t_ca_percent"
+    return any(abs(float(getattr(item, field)) - row.value) < 0.0001 for item in found)
 
 
 def _gc_data(row: ParsedGcRow) -> str:
@@ -262,7 +314,16 @@ def _gc_data(row: ParsedGcRow) -> str:
     }
     if row.case:
         payload["case"] = row.case
+    if row.san_pham:
+        payload["san_pham"] = row.san_pham
     return json.dumps(payload, ensure_ascii=False)
+
+
+def _source_line(item: dict[str, str | None], fallback: int) -> int:
+    raw = (item.get("_excel_row") or "").strip()
+    if raw.isdigit():
+        return int(raw)
+    return fallback
 
 
 def _content_to_text(content: bytes, filename: str) -> str:
@@ -291,10 +352,16 @@ def _xlsx_to_csv(content: bytes) -> str:
         sheet = workbook["DuLieu"] if "DuLieu" in workbook.sheetnames else workbook[workbook.sheetnames[0]]
         buffer = io.StringIO()
         writer = csv.writer(buffer)
-        for row in sheet.iter_rows(values_only=True):
+        header_written = False
+        for excel_row, row in enumerate(sheet.iter_rows(values_only=True), start=1):
             if row is None or all(cell is None or str(cell).strip() == "" for cell in row):
                 continue
-            writer.writerow([_cell_to_text(cell) for cell in row])
+            cells = [_cell_to_text(cell) for cell in row]
+            if not header_written:
+                writer.writerow([*cells, "_excel_row"])
+                header_written = True
+            else:
+                writer.writerow([*cells, str(excel_row)])
         return buffer.getvalue()
     finally:
         workbook.close()

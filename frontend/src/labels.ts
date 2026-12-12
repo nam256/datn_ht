@@ -43,6 +43,8 @@ export const HUONG_TRUY_XUAT: Record<string, string> = {
 
 export const LOAI_KIEM_NGHIEM: Record<string, string> = {
   GC: "Sắc ký khí",
+  C14: "Chỉ số C14",
+  tCA: "Hàm lượng t-CA",
 };
 
 export const TEN_THUC_THE: Record<string, string> = {
@@ -50,6 +52,7 @@ export const TEN_THUC_THE: Record<string, string> = {
   stock_movement: "Phiếu nhập xuất kho",
   production_order: "Mẻ sản xuất",
   lab_test: "Kết quả kiểm nghiệm",
+  gc_import: "Kết quả sắc ký khí",
   purchase_request: "Yêu cầu mua hàng",
   corrective_action: "Hành động khắc phục",
   material: "Vật tư",
@@ -71,10 +74,42 @@ export const HANH_DONG_AUDIT: Record<string, string> = {
   LAB_TEST: "Kiểm nghiệm",
   PURCHASE_REQ: "Yêu cầu mua hàng",
   CORRECTIVE: "Hành động khắc phục",
+  QUALITY_TRANSITION: "Chuyển trạng thái chất lượng",
+  CAPA_TRANSITION: "Chuyển trạng thái khắc phục",
+  GC_IMPORT: "Nhập kết quả sắc ký khí",
+  QR_VIEW: "Xem hộ chiếu QR",
+  QR_ISSUE: "Tạo mã QR hộ chiếu",
   LOCK: "Khóa tài khoản",
   UNLOCK: "Mở khóa tài khoản",
 };
 
+/** Mã trạng thái còn lưu trong mô tả nhật ký cũ. */
+const TRANG_THAI_MO_TA: Record<string, string> = {
+  quarantine: "Chờ xử lý",
+  sampling: "Đang lấy mẫu",
+  under_test: "Đang kiểm nghiệm",
+  awaiting_release: "Chờ phê duyệt",
+  released: "Đã giải phóng",
+  rejected: "Từ chối",
+  retest: "Kiểm nghiệm lại",
+  open: "Đang mở",
+  investigating: "Đang điều tra",
+  action_pending: "Chờ hành động",
+  verification: "Chờ xác minh",
+  closed: "Đã đóng",
+  pass: "Đạt",
+  fail: "Không đạt",
+  pending: "Chờ kiểm tra",
+};
+
 export function nhan(map: Record<string, string>, ma: string): string {
   return map[ma] ?? ma;
+}
+
+export function dichMoTaAudit(text: string): string {
+  if (!text) return text;
+  return text.replace(
+    /\b(awaiting_release|action_pending|under_test|quarantine|investigating|verification|sampling|released|rejected|retest|closed|pending|open|pass|fail)\b/g,
+    (token) => TRANG_THAI_MO_TA[token] ?? token,
+  );
 }

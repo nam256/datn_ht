@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { getDashboard } from "../api";
+import { getDashboard, getDashboardCharts, type DashboardCharts as Charts } from "../api";
+import DashboardCharts from "../components/DashboardCharts";
 import AlertBanner from "../components/ui/AlertBanner";
 import EmptyState from "../components/ui/EmptyState";
 import PageHeader from "../components/ui/PageHeader";
@@ -23,6 +24,7 @@ type DashGroup = {
 
 export default function Dashboard() {
   const [data, setData] = useState<Record<string, number> | null>(null);
+  const [charts, setCharts] = useState<Charts | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,8 +35,10 @@ export default function Dashboard() {
       setError(null);
       setLoading(true);
       try {
-        const result = await getDashboard();
-        if (active) setData(result);
+        const [result, chartResult] = await Promise.all([getDashboard(), getDashboardCharts()]);
+        if (!active) return;
+        setData(result);
+        setCharts(chartResult);
       } catch (err) {
         if (!active) return;
         const isNetworkError =
@@ -157,7 +161,7 @@ export default function Dashboard() {
     <>
       <PageHeader
         title="Bảng tổng quan"
-        description="Theo dõi nhanh tồn kho, sản xuất và các điểm kiểm soát chất lượng."
+        description="Tỷ lệ mặt hàng còn hàng, sắp hết, hết hàng và xu hướng nhập xuất theo tháng."
         actions={
           <StatusBadge status={error ? "fail" : "pass"} label={error ? "Mất kết nối" : "Dữ liệu hiện hành"} />
         }
@@ -174,6 +178,7 @@ export default function Dashboard() {
           description="Dữ liệu sẽ hiển thị sau khi kết nối lại với máy chủ."
         />
       )}
+      {data && charts && <DashboardCharts charts={charts} />}
       {data && (
         <div className="dash-groups">
           {groups.map((group) => (

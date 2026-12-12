@@ -129,6 +129,8 @@ class StockBatchOut(BaseModel):
     reserved_qty: float = 0
     available_qty: float | None = None
     has_release_certificate: bool = False
+    material_code: str = ""
+    material_name: str = ""
 
     model_config = {"from_attributes": True}
 
@@ -226,6 +228,24 @@ class DashboardSummary(BaseModel):
     overdue_capa_count: int = 0
 
 
+class StockMixSlice(BaseModel):
+    key: str
+    label: str
+    count: int
+
+
+class MonthlyFlowPoint(BaseModel):
+    month: str
+    label: str
+    inbound_kg: float
+    outbound_kg: float
+
+
+class DashboardCharts(BaseModel):
+    stock_mix: list[StockMixSlice]
+    months: list[MonthlyFlowPoint]
+
+
 class AlertItem(BaseModel):
     id: str
     kind: str
@@ -285,6 +305,7 @@ class OperationRecordCreate(BaseModel):
 
 class CompleteProduction(BaseModel):
     actual_qty: float = Field(gt=0)
+    as_finished: bool = True
 
 
 class ProductionOrderOut(BaseModel):
@@ -331,6 +352,10 @@ class LabTestOut(BaseModel):
     id: int
     order_id: int | None
     batch_id: int | None
+    batch_no: str | None = None
+    order_no: str | None = None
+    material_code: str | None = None
+    material_name: str | None = None
     test_type: str
     gc_data: str | None
     c14: float | None
@@ -502,6 +527,7 @@ class CorrectiveActionOut(BaseModel):
     title: str | None = None
     source_type: str | None = None
     source_id: int | None = None
+    source_label: str | None = None
     root_cause: str | None = None
     action_taken: str | None
     due_date: date | None = None
@@ -583,6 +609,7 @@ class GcImportResultOut(BaseModel):
     duplicate: bool
     sha256: str
     row_count: int
+    errors: list[str] = []
 
 
 class SpcPointOut(BaseModel):
@@ -591,6 +618,8 @@ class SpcPointOut(BaseModel):
     batch_no: str
     out_of_control: bool
     case: str | None = None
+    source_line: int | None = None
+    product: str | None = None
 
 
 class SpcResultOut(BaseModel):

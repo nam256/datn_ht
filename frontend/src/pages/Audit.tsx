@@ -7,7 +7,7 @@ import FilterBar from "../components/ui/FilterBar";
 import PageHeader from "../components/ui/PageHeader";
 import Pagination from "../components/ui/Pagination";
 import { formatVnDateTime, todayVn } from "../datetime";
-import { HANH_DONG_AUDIT, TEN_THUC_THE, nhan } from "../labels";
+import { HANH_DONG_AUDIT, TEN_THUC_THE, dichMoTaAudit, nhan } from "../labels";
 import { canWrite, roleHint } from "../roles";
 
 type Props = { user: User };
@@ -73,7 +73,7 @@ export default function Audit({ user }: Props) {
           entity: nhan(TEN_THUC_THE, String(r.entity)),
           user_name: String(r.user_name || "—"),
           ma_tham_chieu: String(r.entity_id || "—"),
-          mo_ta: String(r.detail || "—"),
+          mo_ta: dichMoTaAudit(String(r.detail || "—")),
         })) as AuditRow[],
       );
     } catch (e) {

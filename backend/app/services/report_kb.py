@@ -55,9 +55,10 @@ TOPICS: list[tuple[int, tuple[str, ...], str]] = [
             "bm-02",
         ),
         "Báo cáo tồn theo kỳ (BM-02/GMP01)\n"
-        "Vào Báo cáo → Tồn kho theo kỳ. Chọn khoảng ngày (từ > đến thì hệ thống đảo lại).\n"
-        "Công thức: tồn cuối = tồn hiện tại; tồn đầu = cuối − nhập − hoàn tồn + xuất trong kỳ.\n"
-        "Đây là tính ngược từ sổ movement, không phải khóa sổ kế toán. Vật tư không còn lô vẫn hiện dòng 0.",
+        "Vào Báo cáo → Tồn kho theo kỳ. Từ ngày sau đến ngày thì không xuất file.\n"
+        "Chỉ hiện vật tư có lô trong khoảng đã chọn. Lô nhập sau ngày kết thúc không hiện.\n"
+        "Tồn đầu = kg trước từ ngày. Tồn cuối = đầu + nhập + hoàn tồn − xuất đến hết đến ngày.\n"
+        "Kỳ không có lô: file vẫn tải, bảng ghi không có lô trong kỳ. Không phải khóa sổ kế toán.",
     ),
     (
         4,
@@ -292,6 +293,7 @@ TOPICS: list[tuple[int, tuple[str, ...], str]] = [
         ),
         "Nhập kho\n"
         "Trang Nhập kho: chọn vật tư, số kg, hạn dùng — lưu phiếu PN, tạo lô đang cách ly.\n"
+        "Phiếu nhập chỉ cho nguyên liệu mua về (NVL-QUE). BTP-THO và TP-TCA do mẻ sản xuất tạo, không nhập tay.\n"
         "Lô này tăng tồn vật lý, khả dụng = 0 cho đến khi Lab đạt và ATTP giải phóng.",
     ),
     (
@@ -304,9 +306,15 @@ TOPICS: list[tuple[int, tuple[str, ...], str]] = [
             "bắt đầu sản xuất",
             "bat dau san xuat",
             "giữ chỗ fefo",
+            "chưng cất lại",
+            "chung cat lai",
+            "btp-tho",
+            "thành phẩm thô",
         ),
         "Sản xuất\n"
-        "Tạo mẻ trên trang Sản xuất. Khi quản lý duyệt, hệ thống giữ chỗ FEFO — tồn vật lý chưa giảm, khả dụng giảm.\n"
+        "Mẻ thường lấy NVL-QUE đã giải phóng. Khi quản lý duyệt, hệ thống giữ chỗ FEFO — tồn vật lý chưa giảm, khả dụng giảm.\n"
+        "Hoàn thành: Đủ đóng thành phẩm thì ra lô TP-TCA nếu điểm kiểm soát 2 đạt. Chưa đủ thì chọn Giữ thành phẩm thô — hệ thống tự tạo lô BTP-THO, không nhập kho mã này.\n"
+        "Mẻ chưng cất lại lấy lô BTP-THO đã giải phóng để ra TP-TCA.\n"
         "Bắt đầu sản xuất mới xuất kho (phiếu gắn SX-…). Hủy mẻ đang chạy → hoàn tồn HT, không xóa PX gốc.",
     ),
     (
@@ -319,7 +327,11 @@ TOPICS: list[tuple[int, tuple[str, ...], str]] = [
             "ccp1",
         ),
         "Kiểm nghiệm (Lab)\n"
-        "Trang Kiểm nghiệm: nhập kết quả, đạt/không đạt CCP1.\n"
+        "Nhập thủ công chấm một lô hoặc một mẻ: dầu quế nhập C14 (13,02–14,39); "
+        "thành phẩm, thành phẩm thô hoặc mẻ nhập hàm lượng % (đạt khi lớn hơn 99). "
+        "Không gửi cả hai số, không để trống chỉ tiêu, không nhập số âm. "
+        "Số ngoài ngưỡng vẫn lưu và ghi Không đạt.\n"
+        "Import GC lưu dòng đúng và báo riêng dòng sai. SPC chỉ xem chuỗi đo có lệch hay không, không giải phóng lô.\n"
         "Đạt rồi vẫn chưa xuất được — ATTP phải giải phóng lô trên Phê duyệt chất lượng.",
     ),
     (
@@ -372,7 +384,7 @@ TOPICS: list[tuple[int, tuple[str, ...], str]] = [
         "Cảnh báo chuông\n"
         "So khả dụng với mức tối thiểu — lô cách ly còn kg không báo hết hàng.\n"
         "Thêm: lô hết hạn / sắp hết hạn (30 ngày), chờ giải phóng, CCP1/CCP2 không đạt, khắc phục quá hạn hoặc sắp hạn, yêu cầu mua chờ duyệt.\n"
-        "Cảnh báo mới: chuông kêu, rung máy (nếu trình duyệt cho phép), làm mới khoảng 60 giây. Bấm chuông một lần để mở tiếng.",
+        "Cảnh báo mới: chuông kêu, rung máy (nếu trình duyệt cho phép), làm mới khoảng 60 giây. Bấm chuông để xem danh sách và mở loa. Icon chuông nhỏ cạnh đó bấm một lần để tắt hoặc bật tiếng — bật lại thì kêu thử một tiếng.",
     ),
     (
         25,

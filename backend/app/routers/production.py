@@ -10,7 +10,6 @@ from app.models import (
     CCPStatus,
     Material,
     MaterialReservation,
-    MaterialType,
     MovementType,
     MixingReport,
     OperationRecord,
@@ -84,6 +83,8 @@ def create_order(
     product = db.query(Material).filter(Material.id == data.product_material_id).first()
     if not product:
         raise HTTPException(status_code=404, detail="Không tìm thấy sản phẩm")
+    if data.order_type == OrderType.redistill and product.code != "TP-TCA":
+        raise HTTPException(status_code=400, detail="Mẻ chưng cất lại phải ra thành phẩm TP-TCA")
     order_no = next_ref("SX", db, ProductionOrder, "order_no")
     order = ProductionOrder(
         order_no=order_no,
@@ -155,14 +156,14 @@ def approve_order(
     if order.status != OrderStatus.draft:
         raise HTTPException(status_code=400, detail="Chỉ duyệt mẻ ở trạng thái draft")
 
+    input_code = "BTP-THO" if order.order_type == OrderType.redistill else "NVL-QUE"
     input_material = (
         db.query(Material)
-        .filter(Material.type == MaterialType.NVL, Material.is_active.is_(True))
-        .order_by(Material.id.asc())
+        .filter(Material.code == input_code, Material.is_active.is_(True))
         .first()
     )
     if not input_material:
-        raise HTTPException(status_code=400, detail="Chưa cấu hình nguyên liệu đầu vào")
+        raise HTTPException(status_code=400, detail=f"Chưa cấu hình vật tư {input_code}")
     required_qty = float(order.planned_qty)
     allocations = suggest_fefo(db, input_material.id, warehouse_id=1, required_qty=required_qty)
     if sum(item.qty for item in allocations) + 1e-9 < required_qty:
@@ -428,13 +429,41 @@ def complete_order(
     if order.status != OrderStatus.running:
         raise HTTPException(status_code=400, detail="Mẻ SX chưa chạy")
 
-    records = db.query(OperationRecord).filter(OperationRecord.order_id == order.id).all()
-    if any(r.ccp2_status == CCPStatus.fail for r in records):
-        raise HTTPException(status_code=400, detail="Có operation record fail CCP2 — không hoàn thành mẻ")
-    if not any(r.ccp2_status == CCPStatus.pass_ for r in records):
-        raise HTTPException(status_code=400, detail="Chưa có CCP2 pass")
+    issued = sum(
+        float(row.quantity)
+        for row in db.query(MaterialReservation).filter(MaterialReservation.order_id == order.id).all()
+    )
+    input_limit = issued if issued > 0 else float(order.planned_qty)
+    if float(data.actual_qty) > input_limit + 0.0005:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Sản lượng thực tế không được lớn hơn nguyên liệu đã xuất "
+                f"({input_limit:.3f} kg). Lô tạo ra bằng đúng số kg ghi nhận, không lớn hơn đầu vào."
+            ),
+        )
 
-    # Hạn dùng TP: lấy HSD sớm nhất trong các lô NVL đã dùng / giữ chỗ của mẻ (FEFO).
+    records = db.query(OperationRecord).filter(OperationRecord.order_id == order.id).all()
+    has_fail = any(r.ccp2_status == CCPStatus.fail for r in records)
+    has_pass = any(r.ccp2_status == CCPStatus.pass_ for r in records)
+    if data.as_finished and (has_fail or not has_pass):
+        raise HTTPException(
+            status_code=400,
+            detail="Chưa đủ điều kiện đóng thành phẩm — điểm kiểm soát 2 chưa đạt. Hãy giữ thành phẩm thô.",
+        )
+
+    output_code = "TP-TCA" if data.as_finished else "BTP-THO"
+    output_material = db.query(Material).filter(Material.code == output_code).first()
+    if not output_material:
+        raise HTTPException(status_code=400, detail=f"Chưa cấu hình vật tư {output_code}")
+    prefix = "TP" if data.as_finished else "BTP"
+    history_note = (
+        f"Thành phẩm hoàn tất từ mẻ {order.order_no}"
+        if data.as_finished
+        else f"Thành phẩm thô từ mẻ {order.order_no}"
+    )
+
+    # Hạn dùng lô ra: lấy HSD sớm nhất trong các lô đã dùng / giữ chỗ của mẻ (FEFO).
     nvl_expiries = (
         db.query(StockBatch.expiry_date)
         .join(MaterialReservation, MaterialReservation.batch_id == StockBatch.id)
@@ -446,10 +475,10 @@ def complete_order(
     )
     tp_expiry = min((row[0] for row in nvl_expiries if row[0] is not None), default=None)
 
-    batch_no = next_ref("TP", db, StockBatch, "batch_no")
+    batch_no = next_ref(prefix, db, StockBatch, "batch_no")
     output = StockBatch(
         batch_no=batch_no,
-        material_id=order.product_material_id,
+        material_id=output_material.id,
         warehouse_id=1,
         quantity=data.actual_qty,
         source_order_id=order.id,
@@ -466,7 +495,7 @@ def complete_order(
             from_status=None,
             to_status=QualityStatus.awaiting_release,
             reason="CCP2_PASS",
-            note=f"Thành phẩm hoàn tất từ mẻ {order.order_no}",
+            note=history_note,
             changed_by_id=user.id,
         )
     )
@@ -480,7 +509,7 @@ def complete_order(
             quantity=data.actual_qty,
             reference_no=ref,
             production_order_id=order.id,
-            notes=f"Thành phẩm mẻ {order.order_no}",
+            notes=history_note,
             created_by_id=user.id,
         )
     )
@@ -495,7 +524,7 @@ def complete_order(
         "COMPLETE",
         "production_order",
         order.order_no,
-        f"Hoàn thành — lô thành phẩm {batch_no} ({float(data.actual_qty)} kg)",
+        f"Hoàn thành — lô {output_code} {batch_no} ({float(data.actual_qty)} kg)",
     )
     db.commit()
     db.refresh(order)

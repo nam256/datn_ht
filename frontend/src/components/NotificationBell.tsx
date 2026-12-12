@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { pingAlert, unlockAlertSound } from "../alertSound";
+import { isAlertSoundEnabled, pingAlert, setAlertSoundEnabled, unlockAlertSound } from "../alertSound";
 import { getAlerts, type AlertItem } from "../api";
 
 const POLL_MS = 60_000;
@@ -46,6 +46,7 @@ export default function NotificationBell() {
   const [error, setError] = useState<string | null>(null);
   const [seenTick, setSeenTick] = useState(0);
   const [ringing, setRinging] = useState(false);
+  const [soundOn, setSoundOn] = useState(isAlertSoundEnabled);
   const rootRef = useRef<HTMLDivElement>(null);
   const seenRef = useRef<Set<string>>(loadSeen());
   const firstLoad = useRef(true);
@@ -65,8 +66,10 @@ export default function NotificationBell() {
             ? sample.title
             : `${unseen.length} cảnh báo mới — ${sample.title}`,
         );
-        pingAlert();
-        setRinging(true);
+        if (isAlertSoundEnabled()) {
+          pingAlert();
+          setRinging(true);
+        }
       }
       firstLoad.current = false;
 
@@ -129,8 +132,19 @@ export default function NotificationBell() {
     setSeenTick((value) => value + 1);
   }
 
+  function toggleSound() {
+    const next = !soundOn;
+    setAlertSoundEnabled(next);
+    setSoundOn(next);
+    if (next) {
+      void unlockAlertSound().then(() => pingAlert());
+    } else {
+      setRinging(false);
+    }
+  }
+
   function toggleOpen() {
-    unlockAlertSound();
+    if (isAlertSoundEnabled()) void unlockAlertSound();
     setOpen((prev) => {
       const next = !prev;
       if (next) markAllSeen();
@@ -153,24 +167,47 @@ export default function NotificationBell() {
 
   return (
     <div className="notify" ref={rootRef}>
-      <button
-        type="button"
-        className={`notify__bell${items.length ? " notify__bell--active" : ""}${hasUnread ? " notify__bell--unread" : ""}${ringing ? " notify__bell--ring" : ""}`}
-        aria-label={items.length ? `${items.length} cảnh báo${unread ? `, ${unread} chưa xem` : ""}` : "Không có cảnh báo"}
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        onClick={toggleOpen}
-      >
-        <svg className="notify__icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <path
-            fill="currentColor"
-            d="M12 22a2.4 2.4 0 0 0 2.4-2.4h-4.8A2.4 2.4 0 0 0 12 22Zm8-6.5V11a8 8 0 1 0-16 0v4.5L2 18.2V20h20v-1.8L20 15.5Z"
-          />
-        </svg>
-        {items.length > 0 && (
-          <span className="notify__badge">{badgeCount > 99 ? "99+" : badgeCount}</span>
-        )}
-      </button>
+      <div className="notify__controls">
+        <button
+          type="button"
+          className={`notify__bell${items.length ? " notify__bell--active" : ""}${hasUnread ? " notify__bell--unread" : ""}${ringing ? " notify__bell--ring" : ""}`}
+          aria-label={items.length ? `${items.length} cảnh báo${unread ? `, ${unread} chưa xem` : ""}` : "Không có cảnh báo"}
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          onClick={toggleOpen}
+        >
+          <svg className="notify__icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M12 22a2.4 2.4 0 0 0 2.4-2.4h-4.8A2.4 2.4 0 0 0 12 22Zm8-6.5V11a8 8 0 1 0-16 0v4.5L2 18.2V20h20v-1.8L20 15.5Z"
+            />
+          </svg>
+          {items.length > 0 && (
+            <span className="notify__badge">{badgeCount > 99 ? "99+" : badgeCount}</span>
+          )}
+        </button>
+        <button
+          type="button"
+          className={`notify__mute${soundOn ? "" : " notify__mute--off"}`}
+          aria-pressed={soundOn}
+          aria-label={soundOn ? "Tắt tiếng chuông" : "Bật tiếng chuông"}
+          title={soundOn ? "Tắt tiếng" : "Bật tiếng"}
+          onClick={toggleSound}
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M12 22a2.2 2.2 0 0 0 2.2-2.2h-4.4A2.2 2.2 0 0 0 12 22Zm7.2-6.2V11a7.2 7.2 0 1 0-14.4 0v4.8L3 17.6V19h18v-1.4l-1.8-1.8Z"
+            />
+            {!soundOn && (
+              <>
+                <path className="notify__slash-halo" fill="none" strokeWidth="3.6" strokeLinecap="round" d="M4.5 4.5 19.5 19.5" />
+                <path className="notify__slash" fill="none" strokeWidth="2" strokeLinecap="round" d="M4.5 4.5 19.5 19.5" />
+              </>
+            )}
+          </svg>
+        </button>
+      </div>
 
       {open && (
         <div className="notify__panel" role="dialog" aria-label="Danh sách cảnh báo">

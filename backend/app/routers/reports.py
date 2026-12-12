@@ -13,6 +13,7 @@ from fastapi.responses import Response, StreamingResponse
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.services.gc_sample import SAMPLE_BATCH_NO
 from app.core.security import (
     QR_SCAN_TOKEN_HOURS,
     create_qr_scan_token,
@@ -104,6 +105,7 @@ def trace_batch_suggestions(
     query = (
         db.query(StockBatch, Material)
         .join(Material, StockBatch.material_id == Material.id)
+        .filter(StockBatch.batch_no != SAMPLE_BATCH_NO)
         .order_by(StockBatch.created_at.desc())
     )
     if q and q.strip():
@@ -759,11 +761,15 @@ def _period_bounds(date_from: str | None, date_to: str | None) -> tuple[datetime
     start = _parse_day(date_from) or month_start
     end = _parse_day(date_to, end=True) or today
     if start > end:
-        start, end = (
-            end.replace(hour=0, minute=0, second=0, microsecond=0),
-            start.replace(hour=23, minute=59, second=59, microsecond=0),
-        )
+        raise HTTPException(status_code=400, detail="Từ ngày phải trước hoặc trùng đến ngày.")
     return start, end, start.strftime("%Y-%m-%d"), end.strftime("%Y-%m-%d")
+
+
+def _reject_inverted(date_from: str | None, date_to: str | None) -> None:
+    start = _parse_day(date_from)
+    end = _parse_day(date_to, end=True)
+    if start and end and start > end:
+        raise HTTPException(status_code=400, detail="Từ ngày phải trước hoặc trùng đến ngày.")
 
 
 def _day_pair(
@@ -929,6 +935,7 @@ def list_issues(
     _: User = Depends(get_current_user),
 ):
     start, end = _day_pair(date_from, date_to, from_alias, to_alias)
+    _reject_inverted(start, end)
     rows = list_issue_rows(
         db,
         date_from=_parse_day(start),
@@ -951,6 +958,7 @@ def export_issues_csv(
     _: User = Depends(get_current_user),
 ):
     start, end = _day_pair(date_from, date_to, from_alias, to_alias)
+    _reject_inverted(start, end)
     rows = list_issue_rows(
         db,
         date_from=_parse_day(start),
@@ -979,6 +987,7 @@ def export_issues_pdf(
     _: User = Depends(get_current_user),
 ):
     start, end = _day_pair(date_from, date_to, from_alias, to_alias)
+    _reject_inverted(start, end)
     rows = list_issue_rows(
         db,
         date_from=_parse_day(start),

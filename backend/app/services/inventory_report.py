@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 from sqlalchemy.orm import Session
 
@@ -22,6 +22,7 @@ from app.models import (
     User,
 )
 
+from app.core.timezone import VN_TZ
 from app.services.audit import ref_seq, short_ref
 
 QUALITY_LABELS = {
@@ -373,48 +374,136 @@ def period_inventory(
     date_to: datetime,
     material_type: str | None = None,
 ) -> list[PeriodInventoryRow]:
-    snapshot = summarize_inventory(db, material_type)
+    """Tồn theo ngày phiếu, không lấy tồn hôm nay.
+
+    Lô nhập sau ngày kết thúc không vào kỳ. Lô nhập trước kỳ chỉ hiện nếu còn kg
+    ở đầu kỳ. Vật tư không có lô nào trong khoảng thì bỏ khỏi báo cáo.
+    """
+    parsed = _parse_material_type(material_type)
+    query = (
+        db.query(StockMovement, StockBatch, Material)
+        .join(StockBatch, StockMovement.batch_id == StockBatch.id)
+        .join(Material, StockBatch.material_id == Material.id)
+        .filter(Material.is_active.is_(True), StockMovement.created_at <= date_to)
+    )
+    if parsed is not None:
+        query = query.filter(Material.type == parsed)
+
+    opening: dict[int, float] = defaultdict(float)
     inbound: dict[int, float] = defaultdict(float)
     outbound: dict[int, float] = defaultdict(float)
     adjustment: dict[int, float] = defaultdict(float)
-    movements = (
-        db.query(StockMovement, StockBatch)
-        .join(StockBatch, StockMovement.batch_id == StockBatch.id)
-        .filter(StockMovement.created_at >= date_from, StockMovement.created_at <= date_to)
-        .all()
-    )
-    for movement, batch in movements:
+    materials: dict[int, Material] = {}
+
+    for movement, batch, material in query.all():
+        materials[material.id] = material
         qty = float(movement.quantity)
+        before = movement.created_at < date_from
         if movement.movement_type == MovementType.OUT:
-            outbound[batch.material_id] += qty
+            if before:
+                opening[material.id] -= qty
+            else:
+                outbound[material.id] += qty
         elif _is_adjustment(movement):
-            adjustment[batch.material_id] += qty
+            if before:
+                opening[material.id] += qty
+            else:
+                adjustment[material.id] += qty
+        elif before:
+            opening[material.id] += qty
         else:
-            inbound[batch.material_id] += qty
+            inbound[material.id] += qty
 
     rows: list[PeriodInventoryRow] = []
-    for item in snapshot:
-        inn = inbound.get(item.material_id, 0.0)
-        out = outbound.get(item.material_id, 0.0)
-        adj = adjustment.get(item.material_id, 0.0)
-        closing = item.on_hand
-        opening = closing - inn - adj + out
+    for material_id, material in materials.items():
+        inn = inbound.get(material_id, 0.0)
+        out = outbound.get(material_id, 0.0)
+        adj = adjustment.get(material_id, 0.0)
+        open_qty = opening.get(material_id, 0.0)
+        closing = open_qty + inn + adj - out
+        if all(abs(value) < 0.0005 for value in (open_qty, inn, out, adj, closing)):
+            continue
         rows.append(
             PeriodInventoryRow(
-                material_id=item.material_id,
-                material_code=item.material_code,
-                material_name=item.material_name,
-                material_type=item.material_type,
-                material_type_label=item.material_type_label,
-                unit=item.unit,
-                opening=opening,
+                material_id=material.id,
+                material_code=material.code,
+                material_name=material.name,
+                material_type=material.type.value,
+                material_type_label=type_label(material.type),
+                unit=material.unit,
+                opening=open_qty,
                 inbound=inn,
                 outbound=out,
                 adjustment=adj,
                 closing=closing,
             )
         )
+    rows.sort(key=lambda row: row.material_code)
     return rows
+
+
+def stock_status_mix(db: Session) -> list[dict[str, int | str]]:
+    """Còn hàng / sắp hết / hết hàng theo mặt hàng, cùng ngưỡng với màn tồn kho."""
+    in_stock = low = out = 0
+    for row in summarize_inventory(db):
+        if row.on_hand <= 0.0005:
+            out += 1
+        elif row.low_stock:
+            low += 1
+        else:
+            in_stock += 1
+    return [
+        {"key": "in_stock", "label": "Còn hàng", "count": in_stock},
+        {"key": "low", "label": "Sắp hết", "count": low},
+        {"key": "out", "label": "Hết hàng", "count": out},
+    ]
+
+
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def monthly_stock_flow(db: Session, months: int = 6) -> list[dict[str, float | str]]:
+    """Nhập và xuất theo tháng giờ Việt Nam. Hoàn tồn không tính vào hai đường."""
+    count = max(1, months)
+    now = datetime.now(VN_TZ)
+    year, month = now.year, now.month
+    keys: list[tuple[int, int]] = []
+    for _ in range(count):
+        keys.append((year, month))
+        month -= 1
+        if month == 0:
+            month = 12
+            year -= 1
+    keys.reverse()
+    inbound = {key: 0.0 for key in keys}
+    outbound = {key: 0.0 for key in keys}
+    first = datetime(keys[0][0], keys[0][1], 1, tzinfo=VN_TZ).astimezone(timezone.utc).replace(tzinfo=None)
+    movements = db.query(StockMovement).filter(StockMovement.created_at >= first).all()
+    for movement in movements:
+        local = _as_utc(movement.created_at).astimezone(VN_TZ)
+        key = (local.year, local.month)
+        if key not in inbound:
+            continue
+        qty = float(movement.quantity)
+        if movement.movement_type == MovementType.OUT:
+            outbound[key] += qty
+        elif not _is_adjustment(movement):
+            inbound[key] += qty
+    points: list[dict[str, float | str]] = []
+    for year, month in keys:
+        label = f"T{month}" if year == now.year else f"T{month}/{year % 100:02d}"
+        points.append(
+            {
+                "month": f"{year:04d}-{month:02d}",
+                "label": label,
+                "inbound_kg": round(inbound[(year, month)], 3),
+                "outbound_kg": round(outbound[(year, month)], 3),
+            }
+        )
+    return points
 
 
 def receipt_inbound_qty(db: Session, batch_id: int, fallback: float) -> float:
