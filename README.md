@@ -207,3 +207,19 @@ AI_PROVIDER=local
 
 - Đổi CSDL **chỉ bằng `DATABASE_URL`** — không sửa mã nguồn.
 - Staging/máy dùng chung: **đổi `SECRET_KEY`**, không giữ giá trị mẫu.
+Chưa. Lệnh `.\.venv\Scripts\python reset_db.py` không xóa database đang mở trong pgAdmin 4.
+
+File `backend/.env` đang trỏ `DATABASE_URL` vào SQLite `backend/oxeyns.db`. Lệnh đó chỉ xóa và tạo lại dữ liệu trong file này. pgAdmin 4 mở PostgreSQL `oxeyns` trên cổng 5432, nên lần bạn tự chạy lệnh, bảng trong pgAdmin vẫn giữ dữ liệu cũ.
+
+Database PostgreSQL đã được reset riêng ở lượt trước. Trong pgAdmin nếu chưa bấm refresh thì vẫn thấy số liệu cũ trên màn hình. Sau khi refresh, chỉ còn dữ liệu nền: 6 tài khoản, 3 vật tư, 1 kho, 1 nhà cung cấp, 1 yêu cầu mua mẫu và 1 phiếu CAPA mẫu. Lô, mẻ và kết quả kiểm nghiệm đã hết.
+
+Lần sau, lệnh reset mặc định vẫn chỉ đụng file SQLite. Muốn nó xóa đúng database trong pgAdmin thì phải đổi `DATABASE_URL` trong `.env` sang PostgreSQL, rồi khởi động lại backend.
+
+`gc.md` đã có phần giải thích `BTP-THO`. Database trong pgAdmin cũng đã được đưa về trạng thái ban đầu.
+
+**Vì sao `reset_db.py` lúc nãy không đụng tới pgAdmin.** Ứng dụng đang trỏ vào file SQLite `backend/oxeyns.db`. Lệnh reset xóa đúng file đó. pgAdmin mở database PostgreSQL `oxeyns` trên cổng 5432, nên dữ liệu cũ vẫn còn: 5 lô, 2 mẻ, 125 dòng nhật ký. Mình đã chạy lại reset thẳng vào database đó. Trong pgAdmin bấm refresh (hoặc chạy lại câu `SELECT`) sẽ thấy chỉ còn dữ liệu nền: 6 tài khoản, 3 vật tư (`NVL-QUE`, `TP-TCA`, `BTP-THO`), 1 kho, 1 nhà cung cấp, 1 yêu cầu mua mẫu và 1 CAPA mẫu. Không còn lô, mẻ, kết quả kiểm nghiệm.
+
+Trang web vẫn ghi vào SQLite. Thao tác trên web sẽ không hiện trong pgAdmin cho đến khi file `backend/.env` đổi `DATABASE_URL` sang PostgreSQL rồi khởi động lại backend.
+
+**`BTP-THO` không phải hàng nhập từ file GC.** Nhà máy chỉ mua tinh dầu quế (`NVL-QUE`) rồi chưng cất ra thành phẩm (`TP-TCA`). `BTP-THO` là mã kho của thành phẩm thô: phần cất ra chưa đủ để đóng phuy, được giữ lại và chưng cất lần nữa. Khi hàm lượng t-CA lớn hơn 99% nhưng chưa phối trộn, hàng đó mang mã này. Seed luôn tạo sẵn mã với tồn 0 kg để danh mục có nhánh chưng cất lại. Không nhập kho mã này thay cho bước chưng cất.
+
