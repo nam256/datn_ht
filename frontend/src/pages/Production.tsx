@@ -18,6 +18,7 @@ import AlertBanner from "../components/ui/AlertBanner";
 import EmptyState from "../components/ui/EmptyState";
 import PageHeader from "../components/ui/PageHeader";
 import StatusBadge from "../components/ui/StatusBadge";
+import { useLiveReload } from "../liveReload";
 import { canWrite, roleHint } from "../roles";
 import { shortRef, sortByRef } from "../shortRef";
 
@@ -103,6 +104,7 @@ export default function Production({ user }: Props) {
   useEffect(() => {
     void reload();
   }, [reload]);
+  useLiveReload(["/production"], () => void reload());
 
   const visibleOrders = useMemo(() => {
     if (scope === "cancelled") return orders.filter((order) => order.status === "cancelled");

@@ -17,6 +17,7 @@ import EmptyState from "../components/ui/EmptyState";
 import FilterBar from "../components/ui/FilterBar";
 import PageHeader from "../components/ui/PageHeader";
 import StatusBadge from "../components/ui/StatusBadge";
+import { useLiveReload } from "../liveReload";
 
 type Props = { user: User };
 
@@ -98,6 +99,7 @@ export default function QualityRelease({ user }: Props) {
   useEffect(() => {
     void loadBatches();
   }, [loadBatches]);
+  useLiveReload(["/quality", "/capa"], () => void loadBatches());
 
   const summary = useMemo(() => {
     const awaiting = rows.filter((row) => row.quality_status === "awaiting_release").length;

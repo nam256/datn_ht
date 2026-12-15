@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   createRecallSimulation,
   downloadAuthenticated,
@@ -88,6 +89,8 @@ export default function Trace({ user }: Props) {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const canRecall = ["attp", "ql_nm", "admin"].includes(user.role);
 
+  const [searchParams] = useSearchParams();
+  const requestedBatch = searchParams.get("batch") ?? "";
   const urlParams = new URLSearchParams(window.location.search);
   const scanQrToken = urlParams.get("qt");
   const scanMode =
@@ -185,11 +188,18 @@ export default function Trace({ user }: Props) {
 
   useEffect(() => {
     void refreshLanOrigins({ forcePick: true });
-    const initialBatch = new URLSearchParams(window.location.search).get("batch");
-    if (initialBatch) void runSearch(initialBatch);
-    // Chỉ đọc tham số QR khi mở trang lần đầu.
+  }, [refreshLanOrigins]);
+
+  useEffect(() => {
+    if (requestedBatch) void runSearch(requestedBatch);
+    // Đọc lại mã lô khi bấm cảnh báo, kể cả khi trang truy xuất đang mở.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [requestedBatch]);
+
+  useEffect(() => {
+    if (!passport || passport.batch_no !== requestedBatch) return;
+    document.getElementById("lot-focus")?.scrollIntoView({ block: "start" });
+  }, [passport, requestedBatch]);
 
   async function runSearch(code: string) {
     const trimmed = code.trim();
@@ -376,7 +386,7 @@ export default function Trace({ user }: Props) {
 
       {passport && (
         <>
-          <div className="ops-summary">
+          <div className="ops-summary" id="lot-focus">
             <div className="ops-summary__item">
               <span>Mã lô</span>
               <strong>{passport.batch_no}</strong>

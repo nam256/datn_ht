@@ -18,6 +18,7 @@ import FilterBar from "../components/ui/FilterBar";
 import PageHeader from "../components/ui/PageHeader";
 import Pagination from "../components/ui/Pagination";
 import StatusBadge from "../components/ui/StatusBadge";
+import { useLiveReload } from "../liveReload";
 
 const PAGE_SIZE = 20;
 
@@ -155,6 +156,8 @@ function formatQuality(statuses: QualityStatus[] | undefined, hasStock: boolean)
 export default function Inventory({ user }: Props) {
   const [rows, setRows] = useState<Row[]>([]);
   const [search, setSearch] = useState("");
+  const [liveTick, setLiveTick] = useState(0);
+  useLiveReload(["/inventory"], () => setLiveTick((value) => value + 1));
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -288,7 +291,7 @@ export default function Inventory({ user }: Props) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [liveTick]);
 
   const filteredRows = useMemo(() => {
     const term = normalizeSearchText(search);

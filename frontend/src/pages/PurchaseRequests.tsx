@@ -15,6 +15,7 @@ import PageHeader from "../components/ui/PageHeader";
 import StatusBadge from "../components/ui/StatusBadge";
 import { TRANG_THAI_YCMH, nhan } from "../labels";
 import { shortRef } from "../shortRef";
+import { useLiveReload } from "../liveReload";
 
 type PurchaseRow = {
   id: number;
@@ -74,6 +75,7 @@ export default function PurchaseRequests({ user }: Props) {
   useEffect(() => {
     void reload();
   }, [reload]);
+  useLiveReload(["/purchase"], () => void reload());
 
   const selected = useMemo(
     () => materials.find((item) => String(item.id) === materialId) ?? null,

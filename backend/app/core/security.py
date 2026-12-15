@@ -2,7 +2,7 @@ import bcrypt
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, HTTPException, Query, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
@@ -12,6 +12,7 @@ from app.database import get_db
 from app.models import User, UserRole
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+oauth2_scheme_optional = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=False)
 
 _ADMIN_PROFILE_PATHS = {
     "/api/v1/auth/me",
@@ -58,11 +59,7 @@ def verify_qr_scan_token(token: str, batch_no: str) -> bool:
     return payload.get("purpose") == "qr_scan" and payload.get("sub") == batch_no
 
 
-def get_current_user(
-    request: Request,
-    token: Annotated[str, Depends(oauth2_scheme)],
-    db: Annotated[Session, Depends(get_db)],
-) -> User:
+def _user_from_token(token: str, request: Request, db: Session) -> User:
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Phiên đăng nhập không hợp lệ",
@@ -89,6 +86,31 @@ def get_current_user(
             detail="Hãy lưu Gmail và số điện thoại trong hồ sơ trước khi dùng chức năng khác",
         )
     return user
+
+
+def get_current_user(
+    request: Request,
+    token: Annotated[str, Depends(oauth2_scheme)],
+    db: Annotated[Session, Depends(get_db)],
+) -> User:
+    return _user_from_token(token, request, db)
+
+
+def get_stream_user(
+    request: Request,
+    header_token: Annotated[str | None, Depends(oauth2_scheme_optional)],
+    db: Annotated[Session, Depends(get_db)],
+    access_token: Annotated[str | None, Query()] = None,
+) -> User:
+    """SSE không gắn được header. Nhận JWT ở query chỉ trên luồng này."""
+    token = header_token or access_token
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Phiên đăng nhập không hợp lệ",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return _user_from_token(token, request, db)
 
 
 def require_roles(*roles: UserRole):

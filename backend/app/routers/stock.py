@@ -1,9 +1,12 @@
+import asyncio
+import json
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
-from app.core.security import get_current_user, require_roles
+from app.core.security import get_current_user, get_stream_user, require_roles
 from app.database import get_db
 from app.models import (
     CCPStatus,
@@ -45,6 +48,7 @@ from app.schemas import (
     SupplierOut,
 )
 from app.services.alerts import build_alert_feed
+from app.services.live import announce, subscribe, unsubscribe
 from app.services.audit import log_action, next_ref, short_ref
 from app.services.fefo import active_reserved_subquery, suggest_fefo
 from app.services.gc_sample import SAMPLE_BATCH_NO
@@ -147,6 +151,7 @@ def stock_receipt(
         purchase.batch_id = batch.id
     db.commit()
     db.refresh(batch)
+    announce("receipt", "/quality")
     return StockBatchOut.model_validate(batch).model_copy(update={"material_code": material.code})
 
 
@@ -284,6 +289,7 @@ def create_purchase_request(
     )
     db.commit()
     db.refresh(req)
+    announce("purchase", "/purchase")
     return _purchase_out(db, req, material)
 
 
@@ -583,3 +589,29 @@ def dashboard_charts(db: Session = Depends(get_db), _: User = Depends(get_curren
 def dashboard_alerts(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """Cảnh báo hiện tại theo vai trò — không lưu lịch sử, tự hết khi xử lý xong."""
     return build_alert_feed(db, user)
+
+
+@dashboard_router.get("/stream")
+async def dashboard_stream(request: Request, user: User = Depends(get_stream_user)):
+    """Tín hiệu ngắn cho chuông và màn đang mở. Không gửi số liệu nghiệp vụ."""
+    connection_id, queue = subscribe(user.role)
+
+    async def events():
+        try:
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    payload = await asyncio.wait_for(queue.get(), timeout=15)
+                except asyncio.TimeoutError:
+                    yield ": keepalive\n\n"
+                    continue
+                yield f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+        finally:
+            unsubscribe(connection_id)
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"},
+    )

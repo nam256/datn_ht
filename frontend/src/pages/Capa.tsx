@@ -16,6 +16,7 @@ import EmptyState from "../components/ui/EmptyState";
 import FilterBar from "../components/ui/FilterBar";
 import PageHeader from "../components/ui/PageHeader";
 import StatusBadge from "../components/ui/StatusBadge";
+import { useLiveReload } from "../liveReload";
 
 type Props = { user: User };
 
@@ -120,6 +121,7 @@ export default function Capa({ user }: Props) {
   useEffect(() => {
     void loadActions();
   }, [loadActions]);
+  useLiveReload(["/capa"], () => void loadActions());
 
   function selectAction(item: CorrectiveAction) {
     setSelected(item);

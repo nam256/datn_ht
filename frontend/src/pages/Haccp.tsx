@@ -6,6 +6,7 @@ import PageHeader from "../components/ui/PageHeader";
 import StatusBadge from "../components/ui/StatusBadge";
 import { formatVnDateTime } from "../datetime";
 import { KET_QUA_CCP, nhan } from "../labels";
+import { useLiveReload } from "../liveReload";
 
 type Ccp1Row = {
   id: string;
@@ -49,6 +50,7 @@ export default function Haccp() {
   useEffect(() => {
     void load();
   }, [load]);
+  useLiveReload(["/haccp"], () => void load());
 
   const ccp1 = useMemo<Ccp1Row[]>(() => {
     if (!data) return [];

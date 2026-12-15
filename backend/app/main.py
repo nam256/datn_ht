@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -9,10 +10,12 @@ from app.config import settings
 from app.database import Base, SessionLocal, engine, is_memory_sqlite
 from app.routers import assistant, auth, lab, materials, production, quality, reports, stock, users
 from app.seed import seed_database
+from app.services import live
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    live.bind_loop(asyncio.get_running_loop())
     # An in-memory SQLite database cannot be migrated in a previous process.
     # Create its ephemeral schema here; file and PostgreSQL profiles use Alembic.
     if is_memory_sqlite:
@@ -26,6 +29,7 @@ async def lifespan(_: FastAPI):
     finally:
         db.close()
     yield
+    live.bind_loop(None)
 
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan)

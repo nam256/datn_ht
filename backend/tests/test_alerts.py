@@ -103,9 +103,16 @@ def test_expired_and_expiring_batches_alert(env):
             )
         )
         db.commit()
-    kinds = _kinds(client)
+    response = client.get("/api/v1/dashboard/alerts", headers=_headers(client))
+    assert response.status_code == 200
+    items = response.json()["items"]
+    kinds = {item["kind"] for item in items}
     assert "expired" in kinds
     assert "expiring_soon" in kinds
+    expired = next(item for item in items if item["kind"] == "expired" and "NVL-HSD-001" in item["title"])
+    soon = next(item for item in items if item["kind"] == "expiring_soon" and "NVL-HSD-002" in item["title"])
+    assert expired["href"] == "/trace?batch=NVL-HSD-001"
+    assert soon["href"] == "/trace?batch=NVL-HSD-002"
 
 
 def test_awaiting_release_alert_for_attp(env):

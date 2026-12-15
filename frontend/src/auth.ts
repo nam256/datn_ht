@@ -1,9 +1,19 @@
-/** Kiểm tra JWT lưu trong trình duyệt — tránh gọi API khi token đã hết hạn */
+/** JWT theo từng tab. Hai tab cùng trang có thể đăng nhập hai tài khoản. */
+
+const TOKEN_KEY = "token";
+
+function blank(value: string | null): value is null {
+  return !value || value === "null" || value === "undefined";
+}
 
 export function readStoredToken(): string | null {
-  const token = localStorage.getItem("token");
-  if (!token || token === "null" || token === "undefined") return null;
-  return token;
+  const current = sessionStorage.getItem(TOKEN_KEY);
+  if (!blank(current)) return current;
+  const shared = localStorage.getItem(TOKEN_KEY);
+  if (blank(shared)) return null;
+  sessionStorage.setItem(TOKEN_KEY, shared);
+  localStorage.removeItem(TOKEN_KEY);
+  return shared;
 }
 
 export function isStoredTokenValid(): boolean {
@@ -21,9 +31,11 @@ export function isStoredTokenValid(): boolean {
 }
 
 export function clearStoredToken(): void {
-  localStorage.removeItem("token");
+  sessionStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(TOKEN_KEY);
 }
 
 export function saveStoredToken(token: string): void {
-  localStorage.setItem("token", token);
+  sessionStorage.setItem(TOKEN_KEY, token);
+  localStorage.removeItem(TOKEN_KEY);
 }

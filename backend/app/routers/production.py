@@ -43,6 +43,7 @@ from app.services.audit_display import step_label
 from app.services.capa import create_capa_for_failure
 from app.services.ccp import evaluate_ccp2
 from app.services.fefo import suggest_fefo
+from app.services.live import announce
 
 router = APIRouter(prefix="/production", tags=["production"])
 
@@ -186,6 +187,7 @@ def approve_order(
     order.approved_at = datetime.utcnow()
     log_action(db, user, "APPROVE", "production_order", order.order_no, "Duyệt mẻ sản xuất")
     db.commit()
+    announce("production", "/production")
     db.refresh(order)
     return _order_out(db, order)
 
@@ -247,6 +249,7 @@ def cancel_order(
     order.status = OrderStatus.cancelled
     log_action(db, user, "CANCEL", "production_order", order.order_no, "Hủy mẻ sản xuất")
     db.commit()
+    announce("production", "/production", "/inventory")
     db.refresh(order)
     return _order_out(db, order)
 
@@ -294,6 +297,7 @@ def start_order(
     order.started_at = datetime.utcnow()
     log_action(db, user, "START", "production_order", order.order_no, "Bắt đầu sản xuất")
     db.commit()
+    announce("production", "/production", "/inventory")
     db.refresh(order)
     return _order_out(db, order)
 
@@ -382,6 +386,8 @@ def add_operation(
     )
     db.commit()
     db.refresh(record)
+    if ccp2 == CCPStatus.fail:
+        announce("ccp2", "/haccp", "/quality", "/production")
     return OperationRecordOut(
         id=record.id,
         order_id=record.order_id,
@@ -527,6 +533,7 @@ def complete_order(
         f"Hoàn thành — lô {output_code} {batch_no} ({float(data.actual_qty)} kg)",
     )
     db.commit()
+    announce("production", "/production", "/quality")
     db.refresh(order)
     return _order_out(db, order)
 

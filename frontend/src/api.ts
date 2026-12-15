@@ -418,6 +418,54 @@ export async function getAlerts(): Promise<AlertFeed> {
   return request("/dashboard/alerts");
 }
 
+export type LiveSignal = { kind: string; href: string; at?: string };
+
+/** Đóng hàm trả về để ngắt luồng. onDown chỉ gọi khi đứt, không gọi khi chủ động đóng. */
+export function openAlertStream(onSignal: (signal: LiveSignal) => void, onDown: () => void): () => void {
+  const ctrl = new AbortController();
+  const token = readStoredToken();
+  if (!token) {
+    onDown();
+    return () => ctrl.abort();
+  }
+  void (async () => {
+    try {
+      const res = await fetch(`${API}/dashboard/stream`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: ctrl.signal,
+      });
+      if (!res.ok || !res.body) {
+        onDown();
+        return;
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const parts = buffer.split("\n\n");
+        buffer = parts.pop() ?? "";
+        for (const part of parts) {
+          const dataLine = part.split("\n").find((line) => line.startsWith("data:"));
+          if (!dataLine) continue;
+          try {
+            onSignal(JSON.parse(dataLine.slice(5).trim()) as LiveSignal);
+          } catch {
+            /* bỏ dòng không phải tín hiệu */
+          }
+        }
+      }
+      onDown();
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      onDown();
+    }
+  })();
+  return () => ctrl.abort();
+}
+
 export async function getMaterials(): Promise<any[]> {
   return request("/materials");
 }

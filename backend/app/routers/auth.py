@@ -18,6 +18,7 @@ from app.schemas import (
 )
 from app.seed import DEMO_USERS
 from app.services.audit import log_action
+from app.services.live import announce
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -227,11 +228,13 @@ def request_password_reset(data: PasswordResetCreate, db: Session = Depends(get_
     if pending:
         pending.reason = reason
         db.commit()
+        announce("password_reset", "/users")
         if account.role == UserRole.admin:
             return {"detail": "Đã cập nhật yêu cầu. Quản trị viên còn lại sẽ cấp mật khẩu mới."}
         return {"detail": "Đã cập nhật yêu cầu đang chờ quản trị viên."}
     db.add(PasswordResetRequest(user_id=account.id, reason=reason, status="pending", created_at=utc_now()))
     db.commit()
+    announce("password_reset", "/users")
     if account.role == UserRole.admin:
         return {"detail": "Đã gửi cho quản trị viên còn lại. Người đó sẽ cấp mật khẩu mới."}
     return {"detail": "Đã gửi yêu cầu. Quản trị viên sẽ cấp mật khẩu mới."}

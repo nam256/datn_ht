@@ -16,6 +16,7 @@ from app.schemas import (
     SpcResultOut,
 )
 from app.services.audit import log_action
+from app.services.live import announce
 from app.services.capa import create_capa_for_failure
 from app.services.ccp import evaluate_ccp1, evaluate_lab_tca
 from app.services.gc_import import (
@@ -295,4 +296,8 @@ def create_test(
     )
     db.commit()
     db.refresh(test)
+    if status == CCPStatus.fail:
+        announce("lab", "/quality", "/capa")
+    else:
+        announce("lab", "/quality")
     return _test_out(test)

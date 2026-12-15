@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useLiveReload } from "../liveReload";
 import {
   createUser,
   deleteUser,
@@ -51,6 +52,7 @@ export default function Users({ user }: Props) {
   useEffect(() => {
     void load();
   }, [load]);
+  useLiveReload(["/users"], () => void load());
 
   if (user.role !== "admin") {
     return (

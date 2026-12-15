@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
+from urllib.parse import quote
 
 from sqlalchemy.orm import Session
 
@@ -84,6 +85,7 @@ def build_alert_feed(db: Session, user: User) -> AlertFeed:
             if not lot.expiry_date or lot.on_hand <= 0:
                 continue
             ref = short_ref(lot.batch_no)
+            lot_href = f"/trace?batch={quote(lot.batch_no, safe='')}"
             if lot.expiry_date < today:
                 items.append(
                     AlertItem(
@@ -92,7 +94,7 @@ def build_alert_feed(db: Session, user: User) -> AlertFeed:
                         severity="danger",
                         title=f"Lô hết hạn: {ref}",
                         detail=f"{lot.material_code} — HSD {lot.expiry_date.isoformat()}, còn {lot.on_hand:g} {lot.unit}",
-                        href="/inventory",
+                        href=lot_href,
                     )
                 )
             elif lot.expiry_date <= soon:
@@ -103,7 +105,7 @@ def build_alert_feed(db: Session, user: User) -> AlertFeed:
                         severity="warn",
                         title=f"Lô sắp hết hạn: {ref}",
                         detail=f"{lot.material_code} — HSD {lot.expiry_date.isoformat()} (trong {EXPIRY_SOON_DAYS} ngày)",
-                        href="/inventory",
+                        href=lot_href,
                     )
                 )
 

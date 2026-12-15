@@ -26,6 +26,7 @@ from app.schemas import (
 )
 from app.services.audit import log_action
 from app.services.capa import create_capa_for_failure, describe_capa_source, transition_capa
+from app.services.live import announce
 from app.services.pdf_export import release_certificate_pdf
 from app.services.gc_sample import SAMPLE_BATCH_NO
 from app.services.quality_release import (
@@ -90,6 +91,12 @@ def change_batch_status(
             )
         db.commit()
         db.refresh(batch)
+        if data.to_status in (QualityStatus.released, QualityStatus.rejected):
+            announce("quality", "/quality", "/production", "/inventory", "/capa")
+        elif data.to_status == QualityStatus.awaiting_release:
+            announce("quality", "/quality", "/capa")
+        else:
+            announce("quality", "/quality")
         return StockBatchOut.model_validate(batch).model_copy(
             update={
                 "has_release_certificate": can_download_release_certificate(db, batch),
@@ -132,6 +139,7 @@ def sign_batch_release(
         sign_missing_release(db, batch, user)
         db.commit()
         db.refresh(batch)
+        announce("quality", "/quality", "/production", "/inventory")
         return StockBatchOut.model_validate(batch).model_copy(
             update={"has_release_certificate": can_download_release_certificate(db, batch)}
         )
@@ -253,6 +261,7 @@ def create_action(
     db.add(item)
     log_action(db, user, "CORRECTIVE", data.entity_type, str(data.entity_id), data.reason[:80])
     db.commit()
+    announce("capa", "/capa")
     db.refresh(item)
     return _action_out(db, item)
 
@@ -284,6 +293,7 @@ def change_action_status(
         )
         db.commit()
         db.refresh(item)
+        announce("capa", "/capa")
         return _action_out(db, item)
     except HTTPException:
         db.rollback()

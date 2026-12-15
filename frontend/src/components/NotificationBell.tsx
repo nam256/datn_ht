@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { isAlertSoundEnabled, pingAlert, setAlertSoundEnabled, unlockAlertSound } from "../alertSound";
-import { getAlerts, type AlertItem } from "../api";
+import { getAlerts, openAlertStream, type AlertItem } from "../api";
 
-const POLL_MS = 60_000;
+const FALLBACK_POLL_MS = 60_000;
+const MAX_RECONNECT = 8;
 const SEEN_KEY = "oxeyns-alerts-seen.v2";
 
 const KIND_LABEL: Record<string, string> = {
@@ -85,16 +86,55 @@ export default function NotificationBell() {
   }, []);
 
   useEffect(() => {
+    let stopped = false;
+    let closeStream: (() => void) | null = null;
+    let pollTimer: number | null = null;
+    let retryTimer: number | null = null;
+    let attempts = 0;
+
+    const startPoll = () => {
+      if (pollTimer != null) return;
+      pollTimer = window.setInterval(() => void refresh(), FALLBACK_POLL_MS);
+    };
+    const stopPoll = () => {
+      if (pollTimer != null) window.clearInterval(pollTimer);
+      pollTimer = null;
+    };
+    const connect = () => {
+      if (stopped) return;
+      closeStream?.();
+      closeStream = openAlertStream(
+        (signal) => {
+          attempts = 0;
+          stopPoll();
+          window.dispatchEvent(new CustomEvent("oxeyns-live", { detail: signal.href }));
+          void refresh();
+        },
+        () => {
+          if (stopped) return;
+          startPoll();
+          if (attempts >= MAX_RECONNECT) return;
+          attempts += 1;
+          retryTimer = window.setTimeout(connect, Math.min(15_000, 1000 * attempts));
+        },
+      );
+    };
+
     void refresh();
-    const timer = window.setInterval(() => void refresh(), POLL_MS);
+    connect();
     const onFocus = () => void refresh();
     window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", () => {
+    const onVisible = () => {
       if (document.visibilityState === "visible") void refresh();
-    });
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
-      window.clearInterval(timer);
+      stopped = true;
+      closeStream?.();
+      stopPoll();
+      if (retryTimer != null) window.clearTimeout(retryTimer);
       window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [refresh]);
 
