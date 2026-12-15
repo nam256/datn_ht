@@ -43,18 +43,20 @@ def _ensure_users(db: Session) -> None:
     for username, password, full_name, role in DEMO_USERS:
         user = by_username.get(username)
         if user is None:
-            db.add(
-                User(
-                    username=username,
-                    password_hash=hash_password(password),
-                    full_name=full_name,
-                    role=role,
-                )
+            user = User(
+                username=username,
+                password_hash=hash_password(password),
+                full_name=full_name,
+                role=role,
             )
+            db.add(user)
         else:
             user.full_name = full_name
             user.role = role
             user.is_active = True
+        if db.get_bind().dialect.name == "sqlite" and role == UserRole.admin:
+            user.email = user.email or "admin@test.local"
+            user.phone = user.phone or "0900000001"
 
 
 def _ensure_master_data(db: Session) -> None:

@@ -8,6 +8,8 @@ export type User = {
   full_name: string;
   role: string;
   avatar_url?: string | null;
+  email?: string | null;
+  phone?: string | null;
 };
 
 export type AdminUser = User & {
@@ -182,15 +184,38 @@ export async function login(username: string, password: string) {
   return res.json() as Promise<{ access_token: string }>;
 }
 
+export async function getDemoAccounts(): Promise<{ username: string; password: string; role: string }[]> {
+  const res = await fetch(`${API}/auth/demo-accounts`);
+  if (!res.ok) throw new Error("Không tải được tài khoản dùng thử");
+  return res.json();
+}
+
 export async function getMe(): Promise<User> {
   return request("/auth/me", { silent401: true });
 }
 
-export async function updateMe(data: { full_name?: string; avatar_url?: string | null }): Promise<User> {
+export async function updateMe(data: {
+  full_name?: string;
+  avatar_url?: string | null;
+  email?: string | null;
+  phone?: string | null;
+}): Promise<User> {
   return request("/auth/me", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
+  });
+}
+
+export async function recoverSoleAdminPassword(
+  username: string,
+  contact: string,
+  new_password: string,
+): Promise<{ detail: string }> {
+  return request("/auth/admin-password-recovery", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, contact, new_password }),
   });
 }
 
@@ -206,6 +231,50 @@ export async function uploadAvatar(file: File): Promise<User> {
   const body = new FormData();
   body.append("file", file);
   return request("/auth/me/avatar", { method: "POST", body });
+}
+
+export type PasswordResetRequest = {
+  id: number;
+  username: string;
+  full_name: string;
+  role: string;
+  is_active: boolean;
+  reason: string;
+  created_at: string;
+};
+
+export async function requestPasswordReset(username: string, reason: string): Promise<{ detail: string }> {
+  return request("/auth/password-requests", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, reason }),
+  });
+}
+
+export async function getPasswordRequests(): Promise<PasswordResetRequest[]> {
+  return request("/users/password-requests");
+}
+
+export async function fulfillPasswordRequest(id: number, new_password: string): Promise<PasswordResetRequest> {
+  return request(`/users/password-requests/${id}/fulfill`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ new_password }),
+  });
+}
+
+export async function dismissPasswordRequest(id: number): Promise<void> {
+  const res = await fetch(`${API}/users/password-requests/${id}/dismiss`, {
+    method: "POST",
+    headers: authHeader(),
+  });
+  if (!res.ok) {
+    if (res.status === 401) {
+      clearStoredToken();
+      emitSessionExpired();
+    }
+    throw new Error(await parseError(res));
+  }
 }
 
 export async function getUsers(): Promise<AdminUser[]> {
@@ -234,6 +303,17 @@ export async function updateUser(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
+}
+
+export async function deleteUser(id: number): Promise<void> {
+  const res = await fetch(`${API}/users/${id}`, { method: "DELETE", headers: authHeader() });
+  if (!res.ok) {
+    if (res.status === 401) {
+      clearStoredToken();
+      emitSessionExpired();
+    }
+    throw new Error(await parseError(res));
+  }
 }
 
 export async function updateMaterial(

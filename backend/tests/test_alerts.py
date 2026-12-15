@@ -188,3 +188,18 @@ def test_ccp2_fail_alert(env):
         db.commit()
     kinds = _kinds(client, "ky_thuat", "kt123")
     assert "ccp2_fail" in kinds
+
+
+def test_password_reset_request_rings_only_for_admin(env):
+    client, _ = env
+    asked = client.post(
+        "/api/v1/auth/password-requests",
+        json={"username": "lab", "reason": "Quên mật khẩu sau kỳ nghỉ"},
+    )
+    assert asked.status_code == 201
+    admin = client.get("/api/v1/dashboard/alerts", headers=_headers(client, "admin", "admin123"))
+    assert admin.status_code == 200
+    match = next(item for item in admin.json()["items"] if item["kind"] == "password_reset")
+    assert match["title"] == "Cấp lại mật khẩu: lab"
+    assert match["href"] == "/users"
+    assert "password_reset" not in _kinds(client, "thu_kho", "kho123")

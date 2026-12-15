@@ -17,6 +17,7 @@ const KIND_LABEL: Record<string, string> = {
   capa_overdue: "Khắc phục quá hạn",
   capa_due_soon: "Khắc phục sắp hạn",
   purchase_pending: "Yêu cầu mua",
+  password_reset: "Cấp lại mật khẩu",
 };
 
 function kindLabel(kind: string): string {

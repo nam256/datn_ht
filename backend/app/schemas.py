@@ -28,6 +28,8 @@ class UserOut(BaseModel):
     full_name: str
     role: UserRole
     avatar_url: str | None = None
+    email: str | None = None
+    phone: str | None = None
 
     model_config = {"from_attributes": True}
 
@@ -35,6 +37,33 @@ class UserOut(BaseModel):
 class UserUpdateMe(BaseModel):
     full_name: str | None = None
     avatar_url: str | None = None
+    email: str | None = None
+    phone: str | None = None
+
+
+class PasswordResetCreate(BaseModel):
+    username: str = Field(min_length=1, max_length=50)
+    reason: str = Field(min_length=5, max_length=500)
+
+
+class PasswordResetOut(BaseModel):
+    id: int
+    username: str
+    full_name: str
+    role: UserRole
+    is_active: bool
+    reason: str
+    created_at: datetime
+
+
+class PasswordResetFulfill(BaseModel):
+    new_password: str = Field(min_length=6, max_length=80)
+
+
+class AdminPasswordRecover(BaseModel):
+    username: str = Field(min_length=1, max_length=50)
+    contact: str = Field(min_length=3, max_length=120)
+    new_password: str = Field(min_length=6, max_length=80)
 
 
 class PasswordChange(BaseModel):

@@ -8,10 +8,11 @@ import { nhan, VAI_TRO } from "./labels";
 type Props = {
   user: User;
   onLogout: () => void;
+  profileOnly?: boolean;
   children: React.ReactNode;
 };
 
-export default function Layout({ user, onLogout, children }: Props) {
+export default function Layout({ user, onLogout, profileOnly = false, children }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
   const initial = (user.full_name || user.username || "?").trim().charAt(0).toLocaleUpperCase("vi");
@@ -57,6 +58,8 @@ export default function Layout({ user, onLogout, children }: Props) {
           </div>
         </div>
         <nav aria-label="Điều hướng chính">
+          {profileOnly ? null : (
+            <>
           <NavLink to="/" end>
             Bảng tổng quan
           </NavLink>
@@ -73,6 +76,8 @@ export default function Layout({ user, onLogout, children }: Props) {
           <NavLink to="/audit">Nhật ký thao tác</NavLink>
           <NavLink to="/reports">Báo cáo và xuất file</NavLink>
           {user.role === "admin" ? <NavLink to="/users">Quản lý tài khoản</NavLink> : null}
+            </>
+          )}
         </nav>
         <Link to="/profile" className="sidebar-user" aria-label={`Hồ sơ: ${user.full_name}`}>
           <span className="sidebar-user__avatar" aria-hidden="true">
@@ -111,7 +116,7 @@ export default function Layout({ user, onLogout, children }: Props) {
             </span>
           </strong>
           <div className="topbar__actions">
-            <NotificationBell />
+            {profileOnly ? null : <NotificationBell />}
             <ThemeToggle className="topbar__theme" />
             <span className="topbar__divider" aria-hidden="true" />
             <Link
@@ -144,7 +149,14 @@ export default function Layout({ user, onLogout, children }: Props) {
             </button>
           </div>
         </header>
-        <main className="main">{children}</main>
+        <main className="main">
+          {profileOnly ? (
+            <p className="profile-gate">
+              Hãy lưu đủ Gmail và số điện thoại. Các chức năng khác chỉ mở sau khi lưu.
+            </p>
+          ) : null}
+          {children}
+        </main>
       </div>
     </div>
   );

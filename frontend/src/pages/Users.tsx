@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   createUser,
+  deleteUser,
+  dismissPasswordRequest,
+  fulfillPasswordRequest,
+  getPasswordRequests,
   getUsers,
   updateUser,
   type AdminUser,
+  type PasswordResetRequest,
   type User,
 } from "../api";
+import PasswordField from "../components/PasswordField";
 import AlertBanner from "../components/ui/AlertBanner";
 import EmptyState from "../components/ui/EmptyState";
 import PageHeader from "../components/ui/PageHeader";
@@ -25,12 +31,16 @@ export default function Users({ user }: Props) {
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState("thu_kho");
+  const [requests, setRequests] = useState<PasswordResetRequest[]>([]);
+  const [newPasswords, setNewPasswords] = useState<Record<number, string>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
     setErr(null);
     try {
-      setRows(await getUsers());
+      const [accounts, pending] = await Promise.all([getUsers(), getPasswordRequests()]);
+      setRows(accounts);
+      setRequests(pending);
     } catch (error) {
       setErr(error instanceof Error ? error.message : "Không thể tải danh sách tài khoản.");
     } finally {
@@ -107,11 +117,66 @@ export default function Users({ user }: Props) {
     }
   }
 
+  async function capLai(row: PasswordResetRequest) {
+    const next = (newPasswords[row.id] ?? "").trim();
+    if (next.length < 6) {
+      setErr("Mật khẩu mới cần ít nhất 6 ký tự.");
+      setMsg(null);
+      return;
+    }
+    setErr(null);
+    setMsg(null);
+    setBusy(true);
+    try {
+      await fulfillPasswordRequest(row.id, next);
+      setNewPasswords((current) => {
+        const copy = { ...current };
+        delete copy[row.id];
+        return copy;
+      });
+      setMsg(`Đã cấp lại mật khẩu cho ${row.username}. Mật khẩu mới: ${next}`);
+      await load();
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : "Không thể cấp lại mật khẩu.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function boQua(row: PasswordResetRequest) {
+    setErr(null);
+    setMsg(null);
+    setBusy(true);
+    try {
+      await dismissPasswordRequest(row.id);
+      setMsg(`Đã bỏ qua yêu cầu của ${row.username}.`);
+      await load();
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : "Không thể bỏ qua yêu cầu.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeAccount(row: AdminUser) {
+    setErr(null);
+    setMsg(null);
+    setBusy(true);
+    try {
+      await deleteUser(row.id);
+      setMsg(`Đã xóa tài khoản ${row.username}.`);
+      await load();
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : "Không thể xóa tài khoản.");
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <div className="page-shell users-page">
       <PageHeader
         title="Quản lý tài khoản"
-        description="Chỉ admin tạo tài khoản — không có đăng ký công khai."
+        description="Phòng ban quên mật khẩu thì gửi yêu cầu kèm lý do. Quản trị viên cấp lại tại đây."
       />
 
       {err && (
@@ -124,6 +189,48 @@ export default function Users({ user }: Props) {
           {msg}
         </AlertBanner>
       )}
+
+      <section className="card password-requests">
+        <h2>Yêu cầu cấp lại mật khẩu ({requests.length})</h2>
+        <p className="password-requests__hint">
+          Mỗi yêu cầu có tên đăng nhập và lý do. Cấp mật khẩu mới rồi báo lại cho người đó.
+        </p>
+        {!loading && requests.length === 0 && <p className="password-requests__empty">Chưa có yêu cầu.</p>}
+        {requests.map((row) => (
+          <article key={row.id} className="password-request">
+            <div>
+              <strong>{row.full_name}</strong>
+              <span className="password-request__meta">
+                {" "}
+                @{row.username} · {nhan(VAI_TRO, row.role)}
+                {row.is_active ? "" : " · Đã khóa"}
+                {" · "}
+                {new Date(row.created_at).toLocaleString("vi-VN")}
+              </span>
+            </div>
+            <p className="password-request__reason">{row.reason}</p>
+            <div className="password-request__actions">
+              <label>
+                Mật khẩu mới
+                <PasswordField
+                  value={newPasswords[row.id] ?? ""}
+                  onChange={(event) =>
+                    setNewPasswords((current) => ({ ...current, [row.id]: event.target.value }))
+                  }
+                  minLength={6}
+                  autoComplete="new-password"
+                />
+              </label>
+              <button type="button" disabled={busy} onClick={() => void capLai(row)}>
+                Cấp lại
+              </button>
+              <button type="button" className="secondary" disabled={busy} onClick={() => void boQua(row)}>
+                Bỏ qua
+              </button>
+            </div>
+          </article>
+        ))}
+      </section>
 
       <div className="users-layout">
         <section className="card users-create">
@@ -141,8 +248,7 @@ export default function Users({ user }: Props) {
             </label>
             <label>
               Mật khẩu tạm
-              <input
-                type="password"
+              <PasswordField
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 required
@@ -216,14 +322,24 @@ export default function Users({ user }: Props) {
                       </td>
                       <td>{row.is_active ? "Đang hoạt động" : "Đã khóa"}</td>
                       <td>
-                        <button
-                          type="button"
-                          className="secondary"
-                          disabled={busy || row.id === user.id}
-                          onClick={() => void toggleActive(row)}
-                        >
-                          {row.is_active ? "Khóa" : "Mở khóa"}
-                        </button>
+                        <div className="users-row-actions">
+                          <button
+                            type="button"
+                            className="secondary"
+                            disabled={busy || row.id === user.id}
+                            onClick={() => void toggleActive(row)}
+                          >
+                            {row.is_active ? "Khóa" : "Mở khóa"}
+                          </button>
+                          <button
+                            type="button"
+                            className="users-delete"
+                            disabled={busy || row.id === user.id}
+                            onClick={() => void removeAccount(row)}
+                          >
+                            Xóa
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}

@@ -5,6 +5,7 @@ import {
   uploadAvatar,
   type User,
 } from "../api";
+import PasswordField from "../components/PasswordField";
 import AlertBanner from "../components/ui/AlertBanner";
 import PageHeader from "../components/ui/PageHeader";
 import { nhan, VAI_TRO } from "../labels";
@@ -14,8 +15,36 @@ type Props = {
   onUserChange: (user: User) => void;
 };
 
+async function shrinkAvatar(file: File): Promise<File> {
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error("Không đọc được ảnh này. Hãy chọn file JPG hoặc PNG.");
+  }
+  const maxSide = 512;
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    bitmap.close();
+    throw new Error("Không xử lý được ảnh trên máy này.");
+  }
+  ctx.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+  if (!blob) throw new Error("Không xử lý được ảnh trên máy này.");
+  return new File([blob], "avatar.jpg", { type: "image/jpeg" });
+}
+
 export default function Profile({ user, onUserChange }: Props) {
   const [fullName, setFullName] = useState(user.full_name);
+  const [email, setEmail] = useState(user.email ?? "");
+  const [phone, setPhone] = useState(user.phone ?? "");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -33,10 +62,20 @@ export default function Profile({ user, onUserChange }: Props) {
       setErr("Họ tên không được để trống.");
       return;
     }
+    if (user.role === "admin" && (!email.trim() || !phone.trim())) {
+      setErr("Quản trị viên phải nhập cả Gmail và số điện thoại.");
+      return;
+    }
     setBusy("profile");
     try {
-      const updated = await updateMe({ full_name: name });
+      const updated = await updateMe({
+        full_name: name,
+        email: email.trim(),
+        phone: phone.trim(),
+      });
       onUserChange(updated);
+      setEmail(updated.email ?? "");
+      setPhone(updated.phone ?? "");
       setMsg("Đã cập nhật hồ sơ.");
     } catch (error) {
       setErr(error instanceof Error ? error.message : "Không thể cập nhật hồ sơ.");
@@ -79,7 +118,7 @@ export default function Profile({ user, onUserChange }: Props) {
     setMsg(null);
     setBusy("avatar");
     try {
-      const updated = await uploadAvatar(file);
+      const updated = await uploadAvatar(await shrinkAvatar(file));
       onUserChange(updated);
       setMsg("Đã cập nhật ảnh đại diện.");
     } catch (error) {
@@ -128,7 +167,7 @@ export default function Profile({ user, onUserChange }: Props) {
             <input
               ref={fileRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/jpeg,image/png,image/webp,image/*"
               hidden
               onChange={(event) => void onAvatarSelected(event)}
             />
@@ -166,6 +205,33 @@ export default function Profile({ user, onUserChange }: Props) {
               Vai trò
               <input value={nhan(VAI_TRO, user.role)} disabled readOnly />
             </label>
+            <label>
+              Gmail
+              <input
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                autoComplete="email"
+                placeholder="ten@gmail.com"
+                required={user.role === "admin"}
+              />
+            </label>
+            <label>
+              Số điện thoại
+              <input
+                value={phone}
+                onChange={(event) => setPhone(event.target.value)}
+                autoComplete="tel"
+                placeholder="0901234567"
+                required={user.role === "admin"}
+              />
+            </label>
+            {user.role === "admin" && (
+              <p className="profile-recovery-hint">
+                Bắt buộc lưu cả Gmail và số điện thoại. Quên mật khẩu thì nhập một trong hai thông tin này để đặt mật
+                khẩu mới, hoặc gửi yêu cầu cho quản trị viên khác.
+              </p>
+            )}
             <div className="form-actions">
               <button type="submit" disabled={busy === "profile"}>
                 {busy === "profile" ? "Đang lưu…" : "Lưu hồ sơ"}
@@ -179,8 +245,7 @@ export default function Profile({ user, onUserChange }: Props) {
           <form className="form" onSubmit={(event) => void savePassword(event)}>
             <label>
               Mật khẩu hiện tại
-              <input
-                type="password"
+              <PasswordField
                 value={currentPassword}
                 onChange={(event) => setCurrentPassword(event.target.value)}
                 required
@@ -189,8 +254,7 @@ export default function Profile({ user, onUserChange }: Props) {
             </label>
             <label>
               Mật khẩu mới
-              <input
-                type="password"
+              <PasswordField
                 value={newPassword}
                 onChange={(event) => setNewPassword(event.target.value)}
                 required
@@ -200,8 +264,7 @@ export default function Profile({ user, onUserChange }: Props) {
             </label>
             <label>
               Xác nhận mật khẩu mới
-              <input
-                type="password"
+              <PasswordField
                 value={confirmPassword}
                 onChange={(event) => setConfirmPassword(event.target.value)}
                 required

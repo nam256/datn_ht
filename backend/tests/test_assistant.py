@@ -68,6 +68,7 @@ def test_assistant_only_allows_whitelisted_tools():
         "simulate_recall",
         "explain_stock_reports",
         "list_stock_issues",
+        "get_screen_figures",
     }
 
 
@@ -224,6 +225,18 @@ def test_classify_intent_table():
         ("Phiếu nhập lấy kg lúc nhập hay tồn hiện tại?", "howto_report"),
         ("Xuất tay khác xuất cho mẻ thế nào?", "howto_report"),
         ("Làm sao nhập kho?", "howto_report"),
+        ("Bảng tổng quan làm gì?", "howto_report"),
+        ("Xuất kho làm gì?", "howto_report"),
+        ("Sản xuất làm gì?", "howto_report"),
+        ("Truy xuất lô làm gì?", "howto_report"),
+        ("Nhật ký thao tác ghi gì?", "howto_report"),
+        ("Khắc phục sai lệch là gì?", "howto_report"),
+        ("Báo cáo và xuất file có những gì?", "howto_report"),
+        ("Bảng tổng quan số liệu hiện tại?", "figures"),
+        ("Nhập kho gần đây có phiếu nào?", "figures"),
+        ("Sản xuất đang có mẻ nào?", "figures"),
+        ("Kiểm nghiệm gần đây kết quả nào?", "figures"),
+        ("Tồn kho còn bao nhiêu?", "inventory"),
         ("Tồn trên file khác màn hình không?", "howto_report"),
         ("Xuất vượt khả dụng thì sao?", "howto_report"),
     ]

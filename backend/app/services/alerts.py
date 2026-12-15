@@ -11,6 +11,7 @@ from app.models import (
     CapaStatus,
     CorrectiveAction,
     OperationRecord,
+    PasswordResetRequest,
     ProductionOrder,
     PurchaseRequest,
     PurchaseRequestStatus,
@@ -232,6 +233,27 @@ def build_alert_feed(db: Session, user: User) -> AlertFeed:
                     title=f"Yêu cầu mua chờ duyệt: {code}",
                     detail=f"{float(req.requested_qty):g} {material.unit if material else 'kg'}",
                     href="/purchase",
+                )
+            )
+
+    if user.role == UserRole.admin:
+        resets = (
+            db.query(PasswordResetRequest)
+            .filter(PasswordResetRequest.status == "pending")
+            .order_by(PasswordResetRequest.created_at.asc())
+            .limit(15)
+            .all()
+        )
+        for row in resets:
+            account = row.account
+            items.append(
+                AlertItem(
+                    id=f"password-reset-{row.id}",
+                    kind="password_reset",
+                    severity="info",
+                    title=f"Cấp lại mật khẩu: {account.username}",
+                    detail=row.reason,
+                    href="/users",
                 )
             )
 

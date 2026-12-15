@@ -1,0 +1,6 @@
+1. nhưng các phòng ban khác bị quên mật khẩu thì phải có chức năng phản hồi quên mật khẩu cho quản quản trị viên để quản trị viên cấp lại 
+2. tạo chức năng quên mật khẩu và kèm lý do gửi quan bên quản lý mật khẩu của quản trị viên yêu cầu cấp lại ,setup giao diện
+3. admin quên mật khẩu sao đổi gửi cho ai
+4 như chỉ có 1 tài khaonr admin thì gửi ai hay nhập số điện thoại hay gmail đổi
+5 quản trị viên thì có thể nhập gmail hoặc sđt khớp có thể đổi mật khẩu luôn , hoặc gửi yêu cầu cho quản tri viên khác
+6 phải bắc buộc quản trị viên lưu hồ sơ là gmail và số diện thoại vì quên nhập thì không xác thực được, mới làm được chức năng khác

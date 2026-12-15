@@ -791,6 +791,45 @@ input, select, textarea {
   font-size: var(--text-md);
   line-height: var(--leading-snug);
 }
+.password-field {
+  position: relative;
+  display: block;
+  margin-bottom: 0.75rem;
+}
+.password-field input {
+  margin-bottom: 0;
+  padding-right: 2.6rem;
+}
+.login-form .password-field {
+  margin-top: 0.35rem;
+  margin-bottom: 0.95rem;
+}
+.login-form .password-field input {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+button.password-field__toggle {
+  position: absolute;
+  top: 50%;
+  right: 0.35rem;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-muted);
+  box-shadow: none;
+}
+button.password-field__toggle:hover {
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+}
 button {
   background: var(--color-accent);
   color: #fff;
@@ -965,6 +1004,44 @@ th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid var(--color
   opacity: 0.72;
   cursor: wait;
   transform: none;
+}
+button.login-forgot-toggle {
+  display: block;
+  width: 100%;
+  margin-top: 0.7rem;
+  padding: 0;
+  background: transparent;
+  color: var(--color-accent);
+  font-weight: 650;
+  text-decoration: underline;
+}
+.login-forgot {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+.login-forgot p {
+  margin: 0 0 0.75rem;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+.login-forgot button[type="submit"] {
+  width: 100%;
+}
+.login-forgot textarea {
+  margin-top: 0.35rem;
+  min-height: 5rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 10px;
+}
+.login-ok {
+  color: var(--color-ok, #166534);
+  font-size: 0.875rem;
+  margin: 0 0 0.85rem;
+  padding: 0.55rem 0.75rem;
+  background: var(--color-badge-ok-bg, #ecfdf3);
+  border: 1px solid var(--color-badge-ok-border, #86efac);
+  border-radius: 8px;
 }
 .login-error {
   color: var(--color-danger);
@@ -1756,10 +1833,21 @@ button.login-demo-item.active {
 .purchase-form__actions-meta {
   display: none;
 }
-.stock-out-form__buttons {
+.stock-out-form__buttons,
+.issue-row-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.55rem;
+}
+.issue-row-actions {
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+}
+.issue-row-actions button {
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  white-space: nowrap;
 }
 .stock-out-fefo {
   margin-top: var(--space-4);
@@ -2604,7 +2692,7 @@ body:has(.trace-page--scan) .assistant-widget {
   padding: 0;
   border: none;
   background: none;
-  color: var(--color-primary);
+  color: var(--color-accent);
   font: inherit;
   font-size: var(--text-xs);
   font-weight: 600;
@@ -3993,6 +4081,65 @@ body:has(.trace-page--scan) .assistant-widget {
 .product-thumb__fallback {
   line-height: 1;
 }
+.password-requests {
+  margin-bottom: var(--space-4);
+}
+.password-requests h2 {
+  margin: 0 0 0.35rem;
+  font-size: var(--text-lg);
+}
+.password-requests__hint,
+.password-requests__empty {
+  margin: 0 0 var(--space-3);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+.password-request {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--color-border);
+}
+.password-request__meta {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+.password-request__reason {
+  margin: 0;
+}
+.password-request__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+.password-request__actions label {
+  flex: 1 1 14rem;
+  margin: 0;
+}
+.password-request__actions .password-field {
+  margin-bottom: 0;
+}
+.password-request__actions button {
+  margin: 0;
+}
+.profile-recovery-hint,
+.profile-gate {
+  margin: 0 0 0.75rem;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+.profile-gate {
+  margin: var(--space-4);
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-badge-warn-border);
+  border-radius: 8px;
+  background: var(--color-badge-warn-bg);
+  color: var(--color-warn);
+}
+.login-forgot-solo {
+  margin-top: 0.5rem;
+}
 .profile-layout,
 .users-layout {
   display: grid;
@@ -4044,6 +4191,18 @@ body:has(.trace-page--scan) .assistant-widget {
 }
 .users-table-wrap {
   overflow-x: auto;
+}
+.users-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.users-row-actions button {
+  margin: 0;
+  white-space: nowrap;
+}
+button.users-delete {
+  background: #b91c1c;
 }
 .stock-in-preview__product-dd,
 .ops-preview__product-dd,

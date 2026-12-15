@@ -135,7 +135,7 @@ export default function Reports() {
       .catch(() => setOperations([]));
   }, [orderId]);
 
-  async function run(label: string, fn: () => Promise<void>) {
+  async function run(label: string, fn: () => Promise<unknown>) {
     setErr("");
     setMsg("");
     setLoading(label);

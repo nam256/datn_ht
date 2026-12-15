@@ -152,10 +152,15 @@ TOPICS: list[tuple[int, tuple[str, ...], str]] = [
             "mở excel",
             "mo excel",
             "mất dấu pdf",
+            "xuất file",
+            "xuat file",
+            "báo cáo và xuất",
+            "bao cao va xuat",
         ),
-        "Xuất file\n"
-        "CSV UTF-8 BOM — mở Excel không lỗi font. PDF tiếng Việt, có dấu.\n"
-        "Luôn Xem trước rồi mới Tải xuống. Trang Báo cáo gồm: tồn hiện tại, tồn theo kỳ, sổ xuất, phiếu PX/PN, vận hành, cân đối, pha trộn, GC.",
+        "Báo cáo và xuất file\n"
+        "Trang Báo cáo và xuất file: tồn hiện tại, tồn theo kỳ, sổ xuất, phiếu PX/PN, vận hành, cân đối, pha trộn, GC.\n"
+        "CSV UTF-8 BOM — mở Excel không lỗi font. PDF tiếng Việt, có dấu. Luôn Xem trước rồi mới Tải xuống.\n"
+        "Giám sát điểm kiểm soát cũng xuất file hồ sơ CCP. Đây là biểu mẫu vận hành, không phải hóa đơn.",
     ),
     (
         10,
@@ -198,9 +203,9 @@ TOPICS: list[tuple[int, tuple[str, ...], str]] = [
             "ai xuất",
             "ai xuat",
         ),
-        "Ai xuất — nhật ký\n"
-        "Phiếu PX ghi người lập. Nhật ký thao tác có sự kiện xuất kèm số PX.\n"
-        "In lại cùng số phiếu, có thời điểm in.",
+        "Nhật ký thao tác\n"
+        "Trang Nhật ký thao tác ghi các thao tác làm đổi dữ liệu, theo giờ Việt Nam (UTC+7). Lọc theo ngày và loại dữ liệu.\n"
+        "Phiếu xuất ghi người lập; nhật ký có sự kiện xuất kèm số PX. Trợ lý không sửa nhật ký.",
     ),
     (
         13,
@@ -310,6 +315,11 @@ TOPICS: list[tuple[int, tuple[str, ...], str]] = [
             "chung cat lai",
             "btp-tho",
             "thành phẩm thô",
+            "sản xuất làm",
+            "san xuat lam",
+            "sản xuất là",
+            "trang sản xuất",
+            "quản lý sản xuất",
         ),
         "Sản xuất\n"
         "Mẻ thường lấy NVL-QUE đã giải phóng. Khi quản lý duyệt, hệ thống giữ chỗ FEFO — tồn vật lý chưa giảm, khả dụng giảm.\n"
@@ -413,6 +423,73 @@ TOPICS: list[tuple[int, tuple[str, ...], str]] = [
         "Hiện tại mỗi lần lưu xuất tay = một lô. Sản xuất đã FEFO lúc duyệt mẻ.\n"
         "Nếu cần 120 kg mà lô gần hạn chỉ 80 kg: xuất lần lượt hai phiếu, hoặc xuất qua mẻ đã duyệt.",
     ),
+    (
+        27,
+        (
+            "bảng tổng quan",
+            "bang tong quan",
+            "trang tổng quan",
+            "tổng quan làm",
+            "tong quan lam",
+        ),
+        "Bảng tổng quan\n"
+        "Trang đầu: tỷ lệ mặt hàng còn hàng, sắp hết, hết hàng và xu hướng nhập xuất theo tháng.\n"
+        "Phía dưới gom số đang cần xem: tồn kho, chất lượng, sản xuất, khắc phục. Chỉ đọc số hiện có, không sửa từ trang này.",
+    ),
+    (
+        28,
+        (
+            "tồn kho dùng",
+            "ton kho dung",
+            "tồn kho làm",
+            "ton kho lam",
+            "tồn kho là",
+            "trang tồn kho",
+        ),
+        "Trang Tồn kho\n"
+        "Liệt kê từng vật tư: kg có thể xuất (trong kho trừ giữ chỗ), hạn gần nhất, chất lượng, trạng thái đủ hay dưới mức tối thiểu.\n"
+        "Hỏi “tồn kho còn bao nhiêu” để xem số hiện tại. Ảnh vật tư chỉ để nhận diện, không đổi số tồn.",
+    ),
+    (
+        29,
+        (
+            "xuất kho làm",
+            "xuat kho lam",
+            "xuất kho là",
+            "trang xuất kho",
+            "phiếu xuất kho làm",
+        ),
+        "Xuất kho\n"
+        "Trang Xuất kho lập phiếu PX: chỉ lô đã giải phóng, đạt điểm kiểm soát 1, còn hạn và còn khả dụng.\n"
+        "Mỗi lần lưu là một lô. Vượt khả dụng thì không ghi phiếu. In lại ở Báo cáo → phiếu xuất.",
+    ),
+    (
+        30,
+        (
+            "truy xuất",
+            "truy xuat",
+            "hộ chiếu lô",
+            "ho chieu lo",
+            "hộ chiếu số",
+        ),
+        "Truy xuất lô\n"
+        "Trang Truy xuất lô mở hộ chiếu một lô: nguồn gốc, QR cho điện thoại, và mô phỏng thu hồi các lô phía sau.\n"
+        "Mô phỏng không xóa tồn. Hỏi “mô phỏng thu hồi lô …” kèm mã lô (ví dụ TP-001) để xem phạm vi, chỉ đọc.",
+    ),
+    (
+        31,
+        (
+            "khắc phục sai lệch",
+            "khac phuc sai lech",
+            "khắc phục là",
+            "khac phuc la",
+            "khắc phục làm",
+            "capa là",
+        ),
+        "Khắc phục sai lệch\n"
+        "Trang này theo dõi sai lệch từ điều tra, hành động, xác nhận đến đóng hồ sơ.\n"
+        "Phiếu xuất hiện khi điểm kiểm soát không đạt hoặc lô bị từ chối. Trợ lý chỉ đọc — hỏi “có khắc phục nào đang mở” để xem phiếu thật, không đóng hộ.",
+    ),
 ]
 
 
@@ -429,8 +506,134 @@ def is_quantity_question(text: str) -> bool:
     )
 
 
+_EXPLAIN_VERBS = (
+    "làm gì",
+    "lam gi",
+    "là gì",
+    "la gi",
+    "dùng để",
+    "dung de",
+    "dùng khi",
+    "dung khi",
+    "ghi gì",
+    "ghi gi",
+    "có những gì",
+    "co nhung gi",
+    "ở đâu",
+    "o dau",
+)
+_SCREEN_NAMES = (
+    "bảng tổng quan",
+    "bang tong quan",
+    "tổng quan",
+    "tong quan",
+    "tồn kho",
+    "ton kho",
+    "nhập kho",
+    "nhap kho",
+    "xuất kho",
+    "xuat kho",
+    "sản xuất",
+    "san xuat",
+    "kiểm nghiệm",
+    "kiem nghiem",
+    "phê duyệt",
+    "phe duyet",
+    "khắc phục",
+    "khac phuc",
+    "truy xuất",
+    "truy xuat",
+    "mua hàng",
+    "mua hang",
+    "điểm kiểm soát",
+    "diem kiem soat",
+    "nhật ký",
+    "nhat ky",
+    "báo cáo",
+    "bao cao",
+    "xuất file",
+    "xuat file",
+)
+
+
+def is_screen_question(question: str) -> bool:
+    """Hỏi trang làm gì — không phải hỏi số liệu."""
+    text = " ".join(question.lower().split())
+    if is_quantity_question(text):
+        return False
+    return any(verb in text for verb in _EXPLAIN_VERBS) and any(
+        name in text for name in _SCREEN_NAMES
+    )
+
+
+_FIGURE_VERBS = (
+    "bao nhiêu",
+    "bao nhieu",
+    "số liệu",
+    "so lieu",
+    "gần đây",
+    "gan day",
+    "đang mở",
+    "dang mo",
+    "đang chạy",
+    "dang chay",
+    "đang có",
+    "dang co",
+    "đang chờ",
+    "dang cho",
+    "kết quả nào",
+    "ket qua nao",
+    "phiếu nào",
+    "phieu nao",
+    "mẻ nào",
+    "me nao",
+    "lô nào",
+    "lo nao",
+    "chưa đạt",
+    "chua dat",
+    "thao tác nào",
+    "thao tac nao",
+)
+
+
+def figure_screen(question: str) -> str | None:
+    """Câu hỏi số liệu của một trang. Câu «là gì / làm gì» không vào đây."""
+    if is_screen_question(question):
+        return None
+    text = " ".join(question.lower().split())
+    if not any(verb in text for verb in _FIGURE_VERBS) and not is_quantity_question(text):
+        return None
+    if "tổng quan" in text or "tong quan" in text:
+        return "dashboard"
+    if "nhật ký" in text or "nhat ky" in text:
+        return "audit"
+    if any(name in text for name in ("điểm kiểm soát", "diem kiem soat", "haccp")):
+        return "ccp"
+    if "mua hàng" in text or "mua hang" in text:
+        return "purchases"
+    if "truy xuất" in text or "truy xuat" in text:
+        return "trace"
+    if "khắc phục" in text or "khac phuc" in text or "capa" in text:
+        return "capa"
+    if "phê duyệt" in text or "phe duyet" in text or "giải phóng" in text or "giai phong" in text:
+        return "release"
+    if "kiểm nghiệm" in text or "kiem nghiem" in text:
+        return "lab"
+    if "sản xuất" in text or "san xuat" in text or "mẻ nào" in text or "me nao" in text:
+        return "production"
+    if "nhập kho" in text or "nhap kho" in text or "phiếu nhập" in text or "phieu nhap" in text:
+        return "receipts"
+    if "xuất kho" in text or "xuat kho" in text or "phiếu xuất" in text or "phieu xuat" in text:
+        return "issues"
+    if "tồn kho" in text or "ton kho" in text:
+        return "inventory"
+    return None
+
+
 def is_report_howto_question(question: str) -> bool:
     text = question.lower()
+    if is_screen_question(question):
+        return True
     if is_quantity_question(text) and not any(
         token in text for token in ("khả dụng", "kha dung", "báo cáo", "bao cao", "phiếu", "phieu")
     ):
@@ -515,6 +718,16 @@ def is_report_howto_question(question: str) -> bool:
         "ton tren file",
         "làm sao nhập",
         "lam sao nhap",
+        "nhật ký",
+        "nhat ky",
+        "truy xuất",
+        "truy xuat",
+        "bảng tổng quan",
+        "bang tong quan",
+        "xuất file",
+        "xuat file",
+        "sản xuất làm",
+        "san xuat lam",
     )
     if any(token in text for token in needles):
         return True

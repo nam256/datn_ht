@@ -11,8 +11,26 @@ from app.services.audit import log_action
 
 router = APIRouter(prefix="/materials", tags=["materials"])
 
-ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
-MAX_IMAGE_BYTES = 1_000_000
+MAX_IMAGE_BYTES = 15_000_000
+
+
+def _image_kind(content: bytes, content_type: str | None) -> str | None:
+    declared = (content_type or "").split(";", 1)[0].strip().lower()
+    if declared in {"image/heic", "image/heif"} or content[4:12] in {b"ftypheic", b"ftypheif", b"ftypmif1"}:
+        return "heic"
+    if content.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP":
+        return "webp"
+    if declared in {"image/jpeg", "image/jpg", "image/pjpeg"}:
+        return "jpg"
+    if declared == "image/png":
+        return "png"
+    if declared == "image/webp":
+        return "webp"
+    return None
 
 
 @router.get("", response_model=list[MaterialOut])
@@ -80,15 +98,24 @@ async def upload_material_image(
     item = db.query(Material).filter(Material.id == material_id).first()
     if not item:
         raise HTTPException(status_code=404, detail="Không tìm thấy vật tư")
-    if file.content_type not in ALLOWED_IMAGE_TYPES:
-        raise HTTPException(status_code=400, detail="Chỉ chấp nhận ảnh JPG, PNG hoặc WebP")
     content = await file.read()
     if len(content) > MAX_IMAGE_BYTES:
-        raise HTTPException(status_code=400, detail="Ảnh vật tư tối đa 1 MB")
-    ext = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}[file.content_type]
+        raise HTTPException(status_code=400, detail="Ảnh vật tư tối đa 15 MB")
+    kind = _image_kind(content, file.content_type)
+    if kind == "heic":
+        raise HTTPException(
+            status_code=400,
+            detail="Ảnh HEIC của điện thoại chưa nhận. Hãy lưu thành JPG rồi chọn lại.",
+        )
+    if kind is None:
+        raise HTTPException(status_code=400, detail="Chỉ chấp nhận ảnh JPG, PNG hoặc WebP")
+    ext = {"jpg": ".jpg", "png": ".png", "webp": ".webp"}[kind]
     upload_dir = Path(__file__).resolve().parents[2] / "uploads" / "materials"
     upload_dir.mkdir(parents=True, exist_ok=True)
     path = upload_dir / f"material_{item.id}{ext}"
+    for old in upload_dir.glob(f"material_{item.id}.*"):
+        if old != path:
+            old.unlink(missing_ok=True)
     path.write_bytes(content)
     item.image_url = f"/uploads/materials/{path.name}?v={path.stat().st_mtime_ns}"
     log_action(db, user, "UPDATE", "material", entity_id=str(item.id), detail=f"{item.code} image")

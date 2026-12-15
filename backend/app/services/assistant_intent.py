@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.report_kb import is_report_howto_question
+from app.services.report_kb import is_report_howto_question, is_screen_question, figure_screen
 
 Intent = str
 
@@ -17,9 +17,13 @@ _THANKS = re.compile(
     re.IGNORECASE,
 )
 
-GREET_REPLY = "Xin chào. Trợ lý chỉ đọc — hỏi tồn kho, phiếu xuất, hạn dùng hoặc CAPA."
+GREET_REPLY = "Xin chào. Trợ lý chỉ đọc — hỏi tồn kho, nhập xuất, sản xuất, kiểm nghiệm, lô hoặc báo cáo."
 THANKS_REPLY = "Không có gì. Hỏi thêm khi cần."
-OUT_OF_SCOPE_REPLY = "Tôi chỉ hỗ trợ QMS: tồn kho, xuất kho, lô, hạn dùng, CAPA. Bấm gợi ý giúp."
+OUT_OF_SCOPE_REPLY = (
+    "Câu này không thuộc QMS nhà máy. Tôi chỉ đọc các trang: bảng tổng quan, tồn kho, "
+    "nhập kho, xuất kho, sản xuất, kiểm nghiệm, phê duyệt chất lượng, khắc phục sai lệch, "
+    "truy xuất lô, yêu cầu mua hàng, giám sát điểm kiểm soát, nhật ký thao tác, báo cáo và xuất file."
+)
 CLARIFY_REPLY = "Thiếu mã lô (ví dụ TP-001) hoặc nói rõ: in phiếu xuất, xem tồn, hay thu hồi."
 
 CANNED: dict[str, str] = {
@@ -42,6 +46,19 @@ def classify_intent(question: str) -> Intent:
         return "greet"
     if _THANKS.fullmatch(text):
         return "thanks"
+    if is_screen_question(question):
+        return "howto_report"
+    if figure_screen(question) in {
+        "dashboard",
+        "receipts",
+        "production",
+        "lab",
+        "purchases",
+        "ccp",
+        "audit",
+        "trace",
+    }:
+        return "figures"
     if any(token in text for token in ("thu hồi", "thu hoi", "recall")):
         return "recall"
     if any(token in text for token in ("capa", "ncr", "khắc phục", "khac phuc")):

@@ -2,7 +2,7 @@ import bcrypt
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
@@ -12,6 +12,16 @@ from app.database import get_db
 from app.models import User, UserRole
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+
+_ADMIN_PROFILE_PATHS = {
+    "/api/v1/auth/me",
+    "/api/v1/auth/me/password",
+    "/api/v1/auth/me/avatar",
+}
+
+
+def admin_profile_ready(user: User) -> bool:
+    return bool(user.email and user.phone)
 
 
 def verify_password(plain: str, hashed: str) -> bool:
@@ -49,6 +59,7 @@ def verify_qr_scan_token(token: str, batch_no: str) -> bool:
 
 
 def get_current_user(
+    request: Request,
     token: Annotated[str, Depends(oauth2_scheme)],
     db: Annotated[Session, Depends(get_db)],
 ) -> User:
@@ -68,6 +79,15 @@ def get_current_user(
     user = db.query(User).filter(User.username == username, User.is_active.is_(True)).first()
     if not user:
         raise credentials_exception
+    if (
+        user.role == UserRole.admin
+        and not admin_profile_ready(user)
+        and request.url.path not in _ADMIN_PROFILE_PATHS
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Hãy lưu Gmail và số điện thoại trong hồ sơ trước khi dùng chức năng khác",
+        )
     return user
 
 

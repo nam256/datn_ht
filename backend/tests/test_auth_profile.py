@@ -90,6 +90,12 @@ def test_change_password_requires_current(client):
         data={"username": "thu_kho", "password": "kho456"},
     )
     assert login_new.status_code == 200
+    cards = client.get("/api/v1/auth/demo-accounts")
+    assert cards.status_code == 200
+    attp = next(row for row in cards.json() if row["username"] == "attp")
+    assert attp["password"] == "attp123"
+    warehouse = next(row for row in cards.json() if row["username"] == "thu_kho")
+    assert warehouse["password"] == "kho456"
 
 
 def test_no_public_register(client):

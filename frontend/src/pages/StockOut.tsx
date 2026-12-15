@@ -445,30 +445,28 @@ export default function StockOut({ user }: Props) {
                     <td>{row.quantity.toLocaleString("vi-VN")}</td>
                     <td>{row.issue_kind}</td>
                     <td>
-                      <button
-                        type="button"
-                        className="secondary"
-                        onClick={() =>
-                          void pdf
-                            .show(
-                              `Phiếu xuất ${shortRef(row.reference_no)}`,
-                              `/reports/issues/${row.id}/pdf`,
-                              `${shortRef(row.reference_no)}.pdf`,
-                            )
-                            .catch((error) =>
-                              setErr(error instanceof Error ? error.message : "Không thể xem trước phiếu xuất."),
-                            )
-                        }
-                      >
-                        Xem trước
-                      </button>
-                      <button
-                        type="button"
-                        className="secondary"
-                        onClick={() => void downloadIssueVoucherPdf(row.id, shortRef(row.reference_no))}
-                      >
-                        Tải PDF
-                      </button>
+                      <div className="issue-row-actions">
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() =>
+                            void pdf
+                              .show(
+                                `Phiếu xuất ${shortRef(row.reference_no)}`,
+                                `/reports/issues/${row.id}/pdf`,
+                                `${shortRef(row.reference_no)}.pdf`,
+                              )
+                              .catch((error) =>
+                                setErr(error instanceof Error ? error.message : "Không thể xem trước phiếu xuất."),
+                              )
+                          }
+                        >
+                          Xem trước
+                        </button>
+                        <button type="button" onClick={() => void downloadIssueVoucherPdf(row.id, shortRef(row.reference_no))}>
+                          Tải PDF
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

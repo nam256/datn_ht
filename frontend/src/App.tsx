@@ -96,11 +96,13 @@ export default function App() {
     const me = await getMe();
     setUser(me);
     setSessionExpired(false);
+    const adminNeedsContact = me.role === "admin" && (!me.email || !me.phone);
     const fromState = (location.state as { from?: { pathname?: string; search?: string } } | null)?.from;
     const saved = sessionStorage.getItem("oxeyns.returnTo");
     sessionStorage.removeItem("oxeyns.returnTo");
-    const target =
-      fromState?.pathname
+    const target = adminNeedsContact
+      ? "/profile"
+      : fromState?.pathname
         ? `${fromState.pathname}${fromState.search || ""}`
         : saved && saved.startsWith("/")
           ? saved
@@ -120,6 +122,8 @@ export default function App() {
   }
 
   if (loading) return <p style={{ padding: "2rem" }}>Đang tải...</p>;
+
+  const adminNeedsContact = Boolean(user && user.role === "admin" && (!user.email || !user.phone));
 
   if (!user) {
     const returnPath = `${location.pathname}${location.search}`;
@@ -143,9 +147,14 @@ export default function App() {
   }
 
   return (
-    <Layout user={user} onLogout={logout}>
+    <Layout user={user} onLogout={logout} profileOnly={adminNeedsContact}>
       <ErrorBoundary key={location.pathname}>
         <Routes>
+          <Route path="/profile" element={<Profile user={user} onUserChange={setUser} />} />
+          {adminNeedsContact ? (
+            <Route path="*" element={<Navigate to="/profile" replace />} />
+          ) : (
+            <>
           <Route path="/" element={<Dashboard />} />
           <Route path="/inventory" element={<Inventory user={user} />} />
           <Route path="/stock-in" element={<StockIn />} />
@@ -159,12 +168,13 @@ export default function App() {
           <Route path="/audit" element={<Audit user={user} />} />
           <Route path="/haccp" element={<Haccp />} />
           <Route path="/reports" element={<Reports />} />
-          <Route path="/profile" element={<Profile user={user} onUserChange={setUser} />} />
           <Route path="/users" element={<Users user={user} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
+            </>
+          )}
         </Routes>
       </ErrorBoundary>
-      <AssistantWidget username={user.username} />
+      {adminNeedsContact ? null : <AssistantWidget username={user.username} />}
     </Layout>
   );
 }

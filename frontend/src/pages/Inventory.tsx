@@ -113,6 +113,32 @@ function formatExpiry(value: string | null, hasStock: boolean) {
   );
 }
 
+async function shrinkProductImage(file: File): Promise<File> {
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error("Không đọc được ảnh này. Hãy chọn file JPG hoặc PNG.");
+  }
+  const maxSide = 1024;
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    bitmap.close();
+    throw new Error("Không xử lý được ảnh trên máy này.");
+  }
+  ctx.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+  if (!blob) throw new Error("Không xử lý được ảnh trên máy này.");
+  return new File([blob], "vat-tu.jpg", { type: "image/jpeg" });
+}
+
 function formatQuality(statuses: QualityStatus[] | undefined, hasStock: boolean) {
   if (statuses?.length) {
     return (
@@ -149,7 +175,7 @@ export default function Inventory({ user }: Props) {
     setError(null);
     setUploadBusyId(materialId);
     try {
-      const updated = await uploadMaterialImage(materialId, file);
+      const updated = await uploadMaterialImage(materialId, await shrinkProductImage(file));
       setRowImage(materialId, updated.image_url ?? null);
       setExportMsg("Đã lưu ảnh sản phẩm.");
     } catch (err) {
@@ -185,7 +211,7 @@ export default function Inventory({ user }: Props) {
             fileRefs.current[row.material_id] = el;
           }}
           type="file"
-          accept="image/jpeg,image/png,image/webp"
+          accept="image/jpeg,image/png,image/webp,image/*"
           hidden
           onChange={(event) => {
             const file = event.target.files?.[0];
@@ -461,7 +487,11 @@ export default function Inventory({ user }: Props) {
         </AlertBanner>
       )}
       {error && (
-        <AlertBanner tone="danger" title="Không tải được tồn kho" onClose={() => setError(null)}>
+        <AlertBanner
+          tone="danger"
+          title={error.includes("Ảnh") || error.includes("ảnh") ? "Không lưu được ảnh" : "Không tải được tồn kho"}
+          onClose={() => setError(null)}
+        >
           {error}
         </AlertBanner>
       )}
