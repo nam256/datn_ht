@@ -41,3 +41,31 @@ Sau khi trả lời, router ghi `assistant_query_logs`: ai hỏi, nguyên câu, 
 Chat gọi `simulate_recall` giống nút thu hồi, nhưng không lưu bảng `recall_simulations`.
 
 Nếu đổi sang `openai` hoặc `ollama`, mô hình chỉ được chọn tên hàm. Số vẫn do hàm Python của server tính. Mai demo thì nói đúng nhánh local.
+-------------------------------------------------------------------------------------------------------------
+le: backend/app/services/assistant.py, hàm answer_question.
+
+Tiếp nhận câu hỏi: Người dùng nhập câu hỏi trên Chatbox, Frontend gửi lên Backend thông qua API.
+
+Phân loại ý định: Hàm classify_intent chuẩn hóa câu hỏi và nhận diện từ khóa để xác định người dùng muốn hỏi gì.
+
+Điều hướng xử lý: Chọn hàm tương ứng:
+
+Hỏi tồn kho: truy vấn số lượng tồn.
+
+Hỏi thu hồi: gọi mô phỏng thu hồi theo mã lô.
+
+Hỏi CAPA: lấy danh sách phiếu khắc phục đang mở.
+
+Hỏi hạn dùng: tìm các lô sắp hết hạn.
+
+Hỏi trạng thái lô: truy vấn thông tin lô.
+
+Hỏi hướng dẫn: lấy nội dung từ kho kiến thức báo cáo.
+
+Kiểm tra quyền: Kiểm tra vai trò người dùng trước khi gọi các chức năng được phân quyền.
+
+Truy vấn dữ liệu: Chỉ gọi các tool nằm trong danh sách cho phép để đọc database.
+
+Tạo câu trả lời: Ghép nội dung từ kết quả truy vấn thực tế, không tự tạo số liệu.
+
+Ghi nhật ký: Lưu người hỏi, câu hỏi và tên tool đã sử dụng vào assistant_query_logs.

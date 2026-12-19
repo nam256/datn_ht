@@ -51,3 +51,20 @@ Thời gian trả về là mili giây hàm chạy trên máy, không phải th�
 Chat gọi cùng `simulate_recall` nhưng không lưu bảng diễn tập.
 
 Đi ngược trên màn truy xuất là hàm `trace_batch` cùng file `reports.py`: từ lô thành phẩm tìm mẻ có `output_batch_id` là lô đó, rồi liệt kê usage đầu vào.
+-----------------------------------------------------------------------------------------------------------------
+Thuật toán 5 — Mô phỏng truy xuất và thu hồi lô
+
+File: backend/app/services/recall.py, hàm simulate_recall.
+
+1. Nhận lô gốc: Xác định lô cần mô phỏng thu hồi.
+2. Tìm mẻ liên quan: Truy vấn các lần sử dụng nguyên liệu của lô đó trong sản xuất.
+3. Truy xuất theo tầng: Từ lô nguyên liệu, tìm mẻ đã sử dụng nó, sau đó tìm lô thành phẩm được tạo ra từ mẻ đó.
+4. Lặp lại: Tiếp tục tìm các tầng sản xuất tiếp theo cho đến khi không còn dữ liệu liên quan.
+5. Chống lặp: Đánh dấu các lô và mẻ đã truy cập để tránh truy xuất vòng lặp hoặc trùng dữ liệu.
+6. Trả kết quả: Xuất danh sách lô, danh sách mẻ và thời gian thực hiện mô phỏng.
+
+Lưu kết quả: Khi người dùng diễn tập trên giao diện web, hệ thống lưu kết quả vào bảng recall_simulations. Nếu Chatbox gọi thì chỉ trả kết quả, không lưu bản diễn tập.
+
+Truy xuất ngược: Từ lô thành phẩm, tìm mẻ sản xuất và các lô nguyên liệu đã sử dụng.
+
+Nguyên tắc: Chỉ đọc dữ liệu, không thay đổi tồn kho hoặc trạng thái lô.

@@ -57,3 +57,27 @@ Hàm `_apply_disposition`:
 - Chấp nhận sử dụng: chỉ An toàn thực phẩm. Bật `ccp1_waived`, lô sang đã ký, ghi chữ ký. Số C14 gốc không đổi.
 
 Mỗi cách ghi `result_ref` (mã lô hoặc số mẻ). Đóng phiếu mà chưa có mã này thì lỗi.
+---------------------------------------------------------------------------------------------------------------
+Thuật toán 3 — Quản lý phiếu khắc phục (CAPA)
+
+File: backend/app/services/capa.py.
+
+1. Tạo phiếu: Khi phát hiện lỗi từ Lab, nhập file, sản xuất hoặc từ chối lô, hệ thống tự động tạo phiếu CAPA. Nếu đã có phiếu cùng nguồn và chưa đóng thì sử dụng phiếu cũ, không tạo trùng.
+
+2. Chuyển trạng thái: Phiếu chỉ được chuyển lần lượt qua 4 bước:
+
+- open: Mở phiếu.
+- investigating: Điều tra nguyên nhân.
+- action_pending: Chọn và thực hiện biện pháp xử lý.
+- verification: Kiểm tra xác minh.
+- closed: Đóng phiếu.
+
+3. Kiểm tra điều kiện: Mỗi bước phải đáp ứng thông tin bắt buộc như nguyên nhân, cách xử lý và nội dung xác minh. Không được bỏ qua bước.
+
+4. Phân quyền: Lab hoặc kỹ thuật xử lý các bước đầu; An toàn thực phẩm thực hiện xác minh và đóng phiếu.
+
+5. Áp dụng biện pháp: Có 4 cách xử lý: kiểm lại lô, loại lô, làm lại mẻ hoặc chấp nhận sử dụng theo quyền An toàn thực phẩm.
+
+6. Hoàn tất: Ghi mã kết quả xử lý (result_ref), người đóng và thời gian đóng phiếu.
+
+Nguyên tắc: Không tạo phiếu trùng, không chuyển trạng thái tùy ý, phải thực hiện biện pháp xử lý và xác minh trước khi đóng CAPA.

@@ -235,3 +235,36 @@ Toàn bộ câu dưới đây **có chip trong khung chat** (kéo danh sách g�
 Nhập kho · sản xuất · kiểm nghiệm · giải phóng lô · tồn thấp · mua hàng · điểm kiểm soát · nhật ký · NVL/BTP/TP · tồn kho hiện tại · hạn dùng · khắc phục đang mở · chat có mất không · không phải kế toán.
 
 Số kg / lô sắp hết hạn / khắc phục đang mở / thu hồi + mã lô → **tool đọc DB**, không bịa.
+
+---------------------------------------------------------------------------------------------------------------
+
+Thuật toán hoạt động của Chatbox M6
+1. Tiếp nhận câu hỏi: Người dùng nhập câu hỏi trên giao diện Chatbox được xây dựng bằng React/TypeScript.
+
+2. Gửi API: Frontend gửi câu hỏi đến Backend thông qua API POST /api/v1/assistant/ask, sử dụng JWT để xác thực người dùng.
+
+3. Chuẩn hóa câu hỏi: Backend tiếp nhận và chuẩn hóa nội dung bằng cách chuyển về chữ thường, loại bỏ khoảng trắng thừa.
+
+4. Phân loại Intent: Sử dụng thuật toán nhận diện từ khóa để xác định ý định người dùng, gồm: chào hỏi, cảm ơn, ngoài phạm vi, hướng dẫn báo cáo, tồn kho, trạng thái lô, hạn sử dụng, khắc phục và thu hồi.
+
+5. Điều hướng Tool (Tool Routing):
+
+Chào hỏi, cảm ơn: trả lời trực tiếp, không gọi tool.
+
+Hỏi hướng dẫn báo cáo: lấy nội dung từ report_kb.py.
+
+Hỏi số liệu nghiệp vụ: gọi tool tương ứng để truy vấn database.
+
+Câu hỏi thiếu thông tin: yêu cầu người dùng bổ sung.
+
+Ngoài phạm vi: thông báo chưa hỗ trợ.
+
+6. Truy vấn dữ liệu: Các tool sử dụng Backend và SQLAlchemy để đọc dữ liệu từ cơ sở dữ liệu. Số lượng tồn kho và trạng thái lô chỉ lấy từ dữ liệu thực tế, không tự suy đoán.
+
+7. Trả kết quả: Backend xử lý kết quả và trả phản hồi thông qua API về Frontend để hiển thị trên Chatbox.
+
+8. Lưu lịch sử hội thoại: Sử dụng localStorage trên trình duyệt để lưu tối đa 50 tin nhắn, hỗ trợ khôi phục khi tải lại trang hoặc đóng rồi mở Chatbox. Server chỉ ghi log metadata thông qua AssistantQueryLog.
+
+9. Xử lý lỗi: Sử dụng AbortController với thời gian chờ khoảng 25 giây và nút Hủy để xử lý khi yêu cầu bị treo hoặc mất kết nối mà không xóa tin nhắn đã gửi.
+
+10. Kiểm thử: Sử dụng pytest để kiểm tra phân loại Intent, điều hướng tool, truy vấn dữ liệu và đảm bảo hệ thống không gọi nhầm công cụ.

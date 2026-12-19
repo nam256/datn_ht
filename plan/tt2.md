@@ -50,3 +50,19 @@ Nếu đích là từ chối, router gọi thêm mở CAPA sau khi hàm này ch�
 `can_download_release_certificate`: lô đã giải phóng và phiếu ký đã có người ký cùng giờ ký. `release_certificate_pdf` trong `pdf_export.py` dựng file lúc bấm tải, không lưu PDF trong bảng.
 
 Thủ kho gọi thẳng API cũng bị 403, vì luật nằm trong hàm này chứ không chỉ giấu nút.
+
+----------------------------------------------------------------------------------------------------------
+Thuật toán 2 — Kiểm soát chuyển trạng thái lô
+
+File: quality_release.py, hàm transition_batch.
+
+1. Kiểm tra trạng thái: So sánh trạng thái hiện tại với trạng thái muốn chuyển. Chỉ cho phép chuyển theo các bước đã quy định, không được nhảy cóc.
+2. Kiểm tra quyền: Lab được thực hiện các bước kiểm nghiệm, ATTP được thực hiện ký duyệt, Admin có quyền theo quy định.
+3. Kiểm tra điều kiện: Bắt buộc có lý do, ghi chú khi ký duyệt và CCP1 phải đạt trước khi chuyển sang chờ ký.
+4. Cập nhật trạng thái: Nếu hợp lệ, cập nhật trạng thái lô và ghi lịch sử người thực hiện, thời gian, trạng thái cũ và mới.
+5. Tạo phiếu duyệt: Khi chuyển sang chờ ký, tạo phiếu phê duyệt. Khi giải phóng hoặc từ chối, ghi nhận người ký và thời gian.
+6. Xử lý từ chối: Nếu lô bị từ chối, hệ thống tự động mở CAPA để theo dõi khắc phục.
+
+Xuất PDF: Chỉ cho tải giấy chứng nhận khi lô đã giải phóng và có đầy đủ thông tin ký duyệt.
+
+Nguyên tắc: Đúng trình tự, đúng quyền, đủ điều kiện mới được chuyển trạng thái. Lịch sử chỉ thêm mới, không chỉnh sửa lịch sử cũ.

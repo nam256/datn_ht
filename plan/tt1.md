@@ -58,3 +58,17 @@ Phiếu Lab không đo nhiệt độ đỉnh, nên hàm này không gọi luật
 `add_operation` trong `backend/app/routers/production.py` gọi `evaluate_ccp2`, ghi `operation_records.ccp2_status`. Không ghi CCP2 lên bảng lô.
 
 Đạt CCP2 chưa được dùng hàng. Lô thành phẩm vẫn chờ ký.
+
+--------------------------------------------------------------------------------------------------------------
+
+Thuật toán 1 — So sánh số với ngưỡng (CCP)
+
+- CCP1 – evaluate_ccp1: Kiểm tra chỉ số C14 khi nhận tinh dầu quế. Nếu nằm trong khoảng 13,02–14,39 thì đạt (pass), ngoài khoảng thì không đạt (fail), chưa nhập thì chờ (pending).
+
+- CCP2 – evaluate_ccp2: Kiểm tra nhiệt độ đỉnh nồi từ 107–110 và hàm lượng phải lớn hơn 99. Cả hai đạt mới kết luận pass, một chỉ số không đạt thì fail, thiếu dữ liệu thì pending.
+
+- Lab – evaluate_lab_tca: Chỉ kiểm tra hàm lượng. Lớn hơn 99 là đạt, nhỏ hơn hoặc bằng 99 là không đạt, chưa có số thì chờ.
+
+Cách lưu dữ liệu: Các hàm chỉ tính toán và trả kết quả, không tự ghi database. create_test và add_operation gọi các hàm này để lưu trạng thái vào đúng bảng.
+
+Nguyên tắc: So sánh với ngưỡng quy định, không tự suy đoán dữ liệu. CCP2 đạt không đồng nghĩa lô thành phẩm được phép sử dụng.

@@ -61,3 +61,16 @@ def approve_order(me):
 `start_order` lấy các giữ chỗ active. Với từng lô, `_issue_for_production` kiểm tra lại: còn đủ hàng, vẫn đã ký, CCP1 vẫn đạt hoặc được miễn, chưa hết hạn. Rồi trừ `quantity`, tạo phiếu xuất, ghi lô đã đổ vào mẻ, đổi giữ chỗ sang đã dùng.
 
 Hủy lúc chưa xuất: chỉ bỏ giữ chỗ, tồn không đổi. Hủy sau khi đã xuất: cộng tồn lại và lập phiếu nhập đảo, phiếu xuất cũ vẫn còn.
+-----------------------------------------------------------------------------------------------------------------Thuật toán 4 — Phân bổ nguyên liệu theo FEFO
+
+File: backend/app/services/fefo.py, hàm suggest_fefo.
+
+1. Tính tồn khả dụng: Lấy số lượng thực tế trừ đi tổng số lượng đang được giữ chỗ.
+2. Lọc lô: Chỉ chọn lô đúng nguyên liệu, đúng kho, đã giải phóng, đạt CCP1 hoặc được miễn, chưa hết hạn và còn hàng khả dụng.
+3. Sắp xếp: Ưu tiên lô có hạn sử dụng sớm nhất trước (FEFO).
+4. Phân bổ: Chia số lượng cần dùng lần lượt từ các lô cho đến khi đủ.
+5. Duyệt mẻ: approve_order kiểm tra tổng lượng phân bổ. Nếu không đủ thì rollback toàn bộ, không giữ chỗ một phần.
+6. Xuất nguyên liệu: Khi chạy mẻ, start_order kiểm tra lại điều kiện lô, sau đó mới trừ tồn, tạo phiếu xuất và chuyển giữ chỗ sang đã sử dụng.
+7. Hủy mẻ: Nếu chưa xuất thì chỉ giải phóng giữ chỗ; nếu đã xuất thì hoàn tồn bằng phiếu nhập đảo.
+
+Nguyên tắc: Ưu tiên lô hết hạn sớm nhất, không sử dụng lô không đủ điều kiện và không giữ chỗ vượt quá tồn khả dụng.
