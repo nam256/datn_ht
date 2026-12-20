@@ -268,3 +268,6 @@ Ngoài phạm vi: thông báo chưa hỗ trợ.
 9. Xử lý lỗi: Sử dụng AbortController với thời gian chờ khoảng 25 giây và nút Hủy để xử lý khi yêu cầu bị treo hoặc mất kết nối mà không xóa tin nhắn đã gửi.
 
 10. Kiểm thử: Sử dụng pytest để kiểm tra phân loại Intent, điều hướng tool, truy vấn dữ liệu và đảm bảo hệ thống không gọi nhầm công cụ.
+
+Khi hủy mẻ sản xuất đã xuất nguyên liệu, vì sao em dùng phiếu nhập đảo thay vì xóa phiếu xuất cũ?
+Cách trợ lý AI tuân thủ phân quyền RBAC 6 vai trò mà không bịa dữ liệu.
