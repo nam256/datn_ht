@@ -163,7 +163,8 @@ def _data_table(
     st = _styles()
     body, _ = _fonts()
     aligns = alignments or ["LEFT"] * len(headers)
-    header_row = [Paragraph(f"<b>{h}</b>", st["cell_bold"]) for h in headers]
+    header_style = ParagraphStyle("cell_header", parent=st["cell_bold"], textColor=colors.white)
+    header_row = [Paragraph(f"<b>{h}</b>", header_style) for h in headers]
     body_rows = []
     for row in rows:
         cells = []

@@ -9,7 +9,6 @@ import {
   downloadIssueLedgerPdf,
   downloadIssueVoucherPdf,
   downloadLabPdf,
-  downloadMixingPdf,
   downloadOperationPdf,
   downloadReceiptPdf,
   getBatches,
@@ -533,46 +532,6 @@ export default function Reports() {
               }
             >
               {loading === "Cân bằng nguyên liệu" ? "Đang tải..." : "Tải biểu mẫu PDF"}
-            </button>
-          </div>
-        </section>
-
-        <section className="card report-section">
-          <h3>Biên bản pha trộn</h3>
-          <p>Biểu mẫu ghi nhận công thức và khối lượng pha trộn theo mẻ sản xuất.</p>
-          <div className="report-actions">
-            <label>
-              Chọn mẻ sản xuất
-              <select value={orderId} onChange={(e) => setOrderId(e.target.value)}>
-                {orders.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {shortRef(o.order_no)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              className="secondary"
-              disabled={!selectedOrder || !!loading}
-              onClick={() =>
-                preview(
-                  "Phiếu pha trộn",
-                  `/reports/mixing/${selectedOrder!.id}/pdf`,
-                  `phieu-pha-tron-${orderLabel}.pdf`,
-                )
-              }
-            >
-              {loading === "Xem Phiếu pha trộn" ? "Đang mở..." : "Xem trước"}
-            </button>
-            <button
-              type="button"
-              disabled={!selectedOrder || !!loading}
-              onClick={() =>
-                run("Phiếu pha trộn", () => downloadMixingPdf(selectedOrder!.id, orderLabel))
-              }
-            >
-              {loading === "Phiếu pha trộn" ? "Đang tải..." : "Tải biểu mẫu PDF"}
             </button>
           </div>
         </section>

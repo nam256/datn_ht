@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   createRecallSimulation,
@@ -47,6 +47,16 @@ function isLoopbackOrigin(origin: string) {
     return true;
   }
 }
+
+function isIpv4Origin(origin: string) {
+  try {
+    return /^\d{1,3}(\.\d{1,3}){3}$/.test(new URL(origin).hostname);
+  } catch {
+    return false;
+  }
+}
+
+const LAN_POLL_MS = 5000;
 
 function pickPreferredQrBase(pageOrigin: string, lanOrigins: string[]) {
   const page = pageOrigin.replace(/\/$/, "");
@@ -185,6 +195,58 @@ export default function Trace({ user }: Props) {
       window.removeEventListener("focus", onFocus);
     };
   }, [passport?.batch_no, qrBase, refreshLanOrigins, regenerateQr]);
+
+  // Tự dò IP LAN định kỳ: đổi Wi‑Fi trình duyệt không phải lúc nào cũng bắn "online",
+  // nên không thể chỉ chờ sự kiện. IP trong QR không còn thuộc card nào đang chạy → tự đổi + tạo lại QR.
+  const qrBaseRef = useRef(qrBase);
+  const batchRef = useRef<string | null>(null);
+  qrBaseRef.current = qrBase;
+  batchRef.current = passport?.batch_no ?? null;
+
+  useEffect(() => {
+    if (scanMode) return;
+    let stopped = false;
+    async function poll() {
+      if (stopped || document.hidden) return;
+      try {
+        const result = await getLanOrigins();
+        if (stopped) return;
+        const origins = result.origins.map((item) => item.replace(/\/$/, ""));
+        const ifaces = (result.interfaces ?? []).map((item) => ({ ...item, origin: item.origin.replace(/\/$/, "") }));
+        setLanOrigins((prev) => (prev.join("|") === origins.join("|") ? prev : origins));
+        setLanIfaces((prev) =>
+          JSON.stringify(prev) === JSON.stringify(ifaces) ? prev : ifaces,
+        );
+        const current = qrBaseRef.current;
+        // Chỉ thay khi QR đang dùng IP số không còn tồn tại (hoặc loopback); tên miền thì giữ nguyên.
+        const stale =
+          origins.length > 0 &&
+          !origins.includes(current) &&
+          (isLoopbackOrigin(current) || isIpv4Origin(current));
+        if (!stale) return;
+        const next = origins[0];
+        setQrBase(next);
+        qrBaseRef.current = next;
+        const batch = batchRef.current;
+        if (batch) {
+          await regenerateQr(batch, next);
+          setSuccess("Phát hiện đổi mạng — đã tự cập nhật IP và QR.");
+        }
+      } catch {
+        // Mất mạng tạm thời: bỏ qua, lần dò sau sẽ thử lại.
+      }
+    }
+    const timer = window.setInterval(() => void poll(), LAN_POLL_MS);
+    window.addEventListener("online", poll);
+    const conn = (navigator as Navigator & { connection?: EventTarget }).connection;
+    conn?.addEventListener("change", poll);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      window.removeEventListener("online", poll);
+      conn?.removeEventListener("change", poll);
+    };
+  }, [scanMode, regenerateQr]);
 
   useEffect(() => {
     void refreshLanOrigins({ forcePick: true });
