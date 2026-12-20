@@ -109,18 +109,26 @@ export default function Trace({ user }: Props) {
   const qrTokenInvalid = scanMode && Boolean(scanQrToken) && passport?.qr_token_valid === false;
   const qrTokenMissing = scanMode && !scanQrToken;
 
+  // Dùng ref để refreshLanOrigins ổn định (không đổi identity mỗi lần setState → tránh vòng lặp gọi API vô hạn).
+  const qrBaseRef = useRef(qrBase);
+  const lanOriginsRef = useRef<string[]>([]);
+  const qrGeneratedBaseRef = useRef("");
+  const batchRef = useRef<string | null>(null);
+  qrBaseRef.current = qrBase;
+  lanOriginsRef.current = lanOrigins;
+  batchRef.current = passport?.batch_no ?? null;
+
   const refreshLanOrigins = useCallback(async (options?: { forcePick?: boolean; currentBase?: string }) => {
-    const currentBase = (options?.currentBase ?? qrBase).replace(/\/$/, "");
+    const currentBase = (options?.currentBase ?? qrBaseRef.current).replace(/\/$/, "");
     try {
       const result = await getLanOrigins();
       const origins = result.origins.map((item) => item.replace(/\/$/, ""));
-      setLanOrigins(origins);
-      setLanIfaces(
-        (result.interfaces ?? []).map((item) => ({
-          ...item,
-          origin: item.origin.replace(/\/$/, ""),
-        })),
-      );
+      setLanOrigins((prev) => (prev.join("|") === origins.join("|") ? prev : origins));
+      const ifaces = (result.interfaces ?? []).map((item) => ({
+        ...item,
+        origin: item.origin.replace(/\/$/, ""),
+      }));
+      setLanIfaces((prev) => (JSON.stringify(prev) === JSON.stringify(ifaces) ? prev : ifaces));
       const force = Boolean(options?.forcePick);
       if (force || !currentBase || isLoopbackOrigin(currentBase) || !origins.includes(currentBase)) {
         const next = pickPreferredQrBase(window.location.origin, origins);
@@ -129,9 +137,9 @@ export default function Trace({ user }: Props) {
       }
       return { origins, base: currentBase };
     } catch {
-      return { origins: lanOrigins, base: currentBase || window.location.origin.replace(/\/$/, "") };
+      return { origins: lanOriginsRef.current, base: currentBase || window.location.origin.replace(/\/$/, "") };
     }
-  }, [lanOrigins, qrBase]);
+  }, []);
 
   const regenerateQr = useCallback(async (batch: string, base: string) => {
     const trimmed = batch.trim();
@@ -146,6 +154,7 @@ export default function Trace({ user }: Props) {
       });
       setQrTarget(targetUrl);
       setQrExpiresHours(expiresHours);
+      qrGeneratedBaseRef.current = origin;
     } catch (error) {
       setErr(error instanceof Error ? error.message : "Không thể tạo mã QR.");
     } finally {
@@ -183,7 +192,7 @@ export default function Trace({ user }: Props) {
     }
     async function onFocus() {
       const { origins, base } = await refreshLanOrigins({ forcePick: false });
-      if (passport?.batch_no && origins.length > 0 && !origins.includes(qrBase) && base !== qrBase) {
+      if (passport?.batch_no && origins.length > 0 && !origins.includes(qrGeneratedBaseRef.current) && base !== qrGeneratedBaseRef.current) {
         await regenerateQr(passport.batch_no, base);
         setSuccess("IP mạng đã đổi — đã cập nhật QR.");
       }
@@ -194,15 +203,10 @@ export default function Trace({ user }: Props) {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("focus", onFocus);
     };
-  }, [passport?.batch_no, qrBase, refreshLanOrigins, regenerateQr]);
+  }, [passport?.batch_no, refreshLanOrigins, regenerateQr]);
 
   // Tự dò IP LAN định kỳ: đổi Wi‑Fi trình duyệt không phải lúc nào cũng bắn "online",
   // nên không thể chỉ chờ sự kiện. IP trong QR không còn thuộc card nào đang chạy → tự đổi + tạo lại QR.
-  const qrBaseRef = useRef(qrBase);
-  const batchRef = useRef<string | null>(null);
-  qrBaseRef.current = qrBase;
-  batchRef.current = passport?.batch_no ?? null;
-
   useEffect(() => {
     if (scanMode) return;
     let stopped = false;
@@ -217,7 +221,7 @@ export default function Trace({ user }: Props) {
         setLanIfaces((prev) =>
           JSON.stringify(prev) === JSON.stringify(ifaces) ? prev : ifaces,
         );
-        const current = qrBaseRef.current;
+        const current = qrGeneratedBaseRef.current || qrBaseRef.current;
         // Chỉ thay khi QR đang dùng IP số không còn tồn tại (hoặc loopback); tên miền thì giữ nguyên.
         const stale =
           origins.length > 0 &&
@@ -228,7 +232,9 @@ export default function Trace({ user }: Props) {
         setQrBase(next);
         qrBaseRef.current = next;
         const batch = batchRef.current;
-        if (batch) {
+        if (!batch) {
+          qrGeneratedBaseRef.current = "";
+        } else {
           await regenerateQr(batch, next);
           setSuccess("Phát hiện đổi mạng — đã tự cập nhật IP và QR.");
         }
