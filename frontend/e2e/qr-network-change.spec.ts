@@ -39,4 +39,6 @@ test("trang Báo cáo không còn biên bản pha trộn", async ({ page }) => {
   await page.goto("/reports");
   await expect(page.getByRole("heading", { name: "Kết quả sắc ký khí" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Biên bản pha trộn" })).toHaveCount(0);
+  await expect(page.locator(".reports-page .report-section")).toHaveCount(8);
+  await expect(page.locator(".reports-page .ops-summary__item").first().locator("strong")).toHaveText("8");
 });

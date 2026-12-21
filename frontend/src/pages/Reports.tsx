@@ -183,7 +183,7 @@ export default function Reports() {
       <div className="ops-summary">
         <div className="ops-summary__item">
           <span>Số báo cáo</span>
-          <strong>9</strong>
+          <strong>8</strong>
         </div>
         <div className="ops-summary__item">
           <span>Lô đã chọn</span>

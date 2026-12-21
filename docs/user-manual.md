@@ -170,7 +170,6 @@ File CSV mở bằng Excel (UTF-8 BOM, có dấu tiếng Việt). PDF: bấm **X
 | Phiếu nhập nguyên liệu | PDF theo lô. **Số lượng = SL lúc nhập**, không phải tồn hiện tại nếu đã xuất bớt. | |
 | Biên bản vận hành chưng cất | PDF nhiệt độ / t-CA theo lần ghi nhận. | |
 | Bảng cân đối nguyên liệu | Đối chiếu đầu vào mẻ và thành phẩm. | |
-| Biên bản pha trộn | Công thức và khối lượng pha. | |
 | Kết quả sắc ký khí | Kết quả kiểm nghiệm phòng lab. | |
 
 **Hạn chế xuất tay:** mỗi lần lưu phiếu xuất là **một lô**. Sản xuất đã phân bổ FEFO lúc duyệt mẻ.

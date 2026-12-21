@@ -158,7 +158,7 @@ TOPICS: list[tuple[int, tuple[str, ...], str]] = [
             "bao cao va xuat",
         ),
         "Báo cáo và xuất file\n"
-        "Trang Báo cáo và xuất file: tồn hiện tại, tồn theo kỳ, sổ xuất, phiếu PX/PN, vận hành, cân đối, pha trộn, GC.\n"
+        "Trang Báo cáo và xuất file: tồn hiện tại, tồn theo kỳ, sổ xuất, phiếu PX/PN, vận hành, cân đối, GC.\n"
         "CSV UTF-8 BOM — mở Excel không lỗi font. PDF tiếng Việt, có dấu. Luôn Xem trước rồi mới Tải xuống.\n"
         "Giám sát điểm kiểm soát cũng xuất file hồ sơ CCP. Đây là biểu mẫu vận hành, không phải hóa đơn.",
     ),
